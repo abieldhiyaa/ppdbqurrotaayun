@@ -15,10 +15,12 @@ import {
 } from 'lucide-react';
 import { Badge, Card } from '../ui/SharedComponents';
 import { useApp } from '../../context/AppContext';
+import { api } from '../../services/api';
 
 export default function PengumumanPage() {
   const {
     applicants,
+    publicAccepted,
     announcementSettings,
     currentUser,
     setRole,
@@ -27,22 +29,41 @@ export default function PengumumanPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedResult, setSelectedResult] = useState(null);
 
-  // Accepted applicants
-  const acceptedApplicants = applicants.filter((a) => a.status === 'Diterima');
+  // Accepted applicants (uses public endpoint data for guests/users, or admin state)
+  const acceptedApplicants = !announcementSettings.isPublished && currentUser?.role !== 'admin'
+    ? []
+    : currentUser?.role === 'admin'
+    ? applicants.filter((a) => a.status === 'Diterima')
+    : publicAccepted;
 
-  function handleSearch(e) {
+  async function handleSearch(e) {
     if (e) e.preventDefault();
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) {
+    const raw = searchQuery.trim();
+    if (!raw) {
       setSelectedResult(null);
       return;
     }
-    const found = applicants.find(
-      (a) =>
-        a.id.toLowerCase() === q ||
-        a.name.toLowerCase().includes(q)
-    );
-    setSelectedResult(found || 'NOT_FOUND');
+
+    const q = raw.toLowerCase();
+    const localFound =
+      acceptedApplicants.find(
+        (a) => a.id.toLowerCase() === q || a.name.toLowerCase().includes(q)
+      ) ||
+      applicants.find(
+        (a) => a.id.toLowerCase() === q || a.name.toLowerCase().includes(q)
+      );
+
+    if (localFound) {
+      setSelectedResult(localFound);
+      return;
+    }
+
+    try {
+      const found = await api.applicants.getById(raw);
+      setSelectedResult(found || 'NOT_FOUND');
+    } catch {
+      setSelectedResult('NOT_FOUND');
+    }
   }
 
   return (
@@ -75,6 +96,20 @@ export default function PengumumanPage() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-4xl px-4 py-8 md:py-12 space-y-8">
+        {!announcementSettings.isPublished && currentUser?.role !== 'admin' ? (
+          <Card className="p-8 text-center">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-100 text-amber-700 mb-4">
+              <Clock size={28} />
+            </div>
+            <h2 className="text-xl font-black text-slate-900">
+              Pengumuman Seleksi Belum Dipublikasikan
+            </h2>
+            <p className="mt-2 mx-auto max-w-md text-xs leading-relaxed text-slate-500">
+              Panitia PPDB SPS Qurrota A'yun saat ini masih memproses verifikasi berkas. Silakan cek berkala status pendaftaran melalui halaman Cek Status atau Dashboard Orang Tua.
+            </p>
+          </Card>
+        ) : (
+        <>
         {/* Hero Banner */}
         <div className="no-print rounded-3xl bg-gradient-to-br from-emerald-900 to-emerald-800 p-6 text-white shadow-xl md:p-8">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-emerald-200">
@@ -300,6 +335,8 @@ export default function PengumumanPage() {
             </table>
           </div>
         </Card>
+        </>
+        )}
       </main>
     </div>
   );

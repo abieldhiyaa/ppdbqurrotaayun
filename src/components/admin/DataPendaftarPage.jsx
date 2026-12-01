@@ -6,6 +6,8 @@ import {
   Eye,
   Trash2,
   FileCheck2,
+  FileText,
+  Edit3,
   X,
   User,
   Calendar,
@@ -14,9 +16,11 @@ import {
   MapPin,
   CheckCircle2,
 } from 'lucide-react';
-import { Badge, Card } from '../ui/SharedComponents';
+import { Badge, Card, Field } from '../ui/SharedComponents';
 import { statuses, requiredDocs } from '../../data/dummyData';
 import { useApp } from '../../context/AppContext';
+import { exportApplicantsToCSV } from '../../utils/exportCsv';
+import DocumentPreviewModal from '../ui/DocumentPreviewModal';
 
 export default function DataPendaftarPage() {
   const {
@@ -30,11 +34,84 @@ export default function DataPendaftarPage() {
     setFilterGender,
     navigateAdmin,
     setSelectedApplicantId,
+    updateApplicant,
     deleteApplicant,
     setNotice,
   } = useApp();
 
   const [modalApplicant, setModalApplicant] = useState(null);
+  const [editingApplicant, setEditingApplicant] = useState(null);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    nik: '',
+    nickname: '',
+    birth: '',
+    gender: 'Perempuan',
+    fatherName: '',
+    fatherPhone: '',
+    motherName: '',
+    motherPhone: '',
+    address: '',
+  });
+
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState('akta');
+  const [previewApplicant, setPreviewApplicant] = useState(null);
+
+  function handleOpenEdit(applicant) {
+    setEditingApplicant(applicant);
+    setEditForm({
+      name: applicant.name || '',
+      nik: applicant.nik || '',
+      nickname: applicant.nickname || '',
+      birth: applicant.birth || '',
+      gender: applicant.gender || 'Perempuan',
+      fatherName: applicant.father?.name || applicant.parent || '',
+      fatherPhone: applicant.father?.phone || applicant.phone || '',
+      motherName: applicant.mother?.name || '',
+      motherPhone: applicant.mother?.phone || '',
+      address: applicant.address || '',
+    });
+  }
+
+  function handleSaveEdit(e) {
+    e.preventDefault();
+    if (!editingApplicant) return;
+    updateApplicant(editingApplicant.id, {
+      name: editForm.name,
+      nik: editForm.nik,
+      nickname: editForm.nickname,
+      birth: editForm.birth,
+      gender: editForm.gender,
+      address: editForm.address,
+      father: {
+        ...(editingApplicant.father || {}),
+        name: editForm.fatherName,
+        phone: editForm.fatherPhone,
+      },
+      mother: {
+        ...(editingApplicant.mother || {}),
+        name: editForm.motherName,
+        phone: editForm.motherPhone,
+      },
+      parent: editForm.motherName || editForm.fatherName || editingApplicant.parent,
+      phone: editForm.motherPhone || editForm.fatherPhone || editingApplicant.phone,
+    });
+    setEditingApplicant(null);
+    if (modalApplicant?.id === editingApplicant.id) {
+      setModalApplicant((prev) => ({
+        ...prev,
+        name: editForm.name,
+        nik: editForm.nik,
+        nickname: editForm.nickname,
+        birth: editForm.birth,
+        gender: editForm.gender,
+        address: editForm.address,
+        father: { ...(prev.father || {}), name: editForm.fatherName, phone: editForm.fatherPhone },
+        mother: { ...(prev.mother || {}), name: editForm.motherName, phone: editForm.motherPhone },
+      }));
+    }
+  }
 
   function viewApplicant(id) {
     setSelectedApplicantId(id);
@@ -59,7 +136,14 @@ export default function DataPendaftarPage() {
             Pencarian, filter status &amp; gender, inspeksi detail, dan manajemen pendaftar.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => exportApplicantsToCSV(filteredApplicants)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-700 bg-white px-4 py-2.5 text-xs font-bold text-emerald-800 shadow-sm transition-all hover:bg-emerald-50"
+            title="Unduh seluruh data hasil pencarian dan filter saat ini"
+          >
+            <Download size={15} /> Ekspor Excel / CSV ({filteredApplicants.length})
+          </button>
           <button
             onClick={() => {
               setNotice('Data pendaftar siap dicetak / diunduh pada modul Laporan.');
@@ -67,7 +151,7 @@ export default function DataPendaftarPage() {
             }}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-bold text-white shadow-md transition-all hover:bg-emerald-900"
           >
-            <Download size={15} /> Buka Laporan &amp; Ekspor
+            <FileText size={15} /> Buka Laporan Resmi
           </button>
         </div>
       </div>
@@ -159,16 +243,21 @@ export default function DataPendaftarPage() {
                   <td className="px-5 py-4 text-slate-600">{a.gender}</td>
                   <td className="px-5 py-4 text-slate-500">{a.date}</td>
                   <td className="px-5 py-4">
-                    <span
-                      className={
-                        'rounded-md px-2 py-0.5 text-[11px] font-bold ' +
-                        (a.docs === 'Lengkap'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-amber-100 text-amber-800')
-                      }
-                    >
-                      {a.docs}
-                    </span>
+                    {(() => {
+                      const docStatus = typeof a.docs === 'string' ? a.docs : (Object.keys(a.docs || a.files || {}).length >= 2 ? 'Lengkap' : 'Belum lengkap');
+                      return (
+                        <span
+                          className={
+                            'rounded-md px-2 py-0.5 text-[11px] font-bold ' +
+                            (docStatus === 'Lengkap'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-800')
+                          }
+                        >
+                          {docStatus}
+                        </span>
+                      );
+                    })()}
                   </td>
                   <td className="px-5 py-4">
                     <Badge status={a.status} />
@@ -188,6 +277,13 @@ export default function DataPendaftarPage() {
                         title="Verifikasi Berkas"
                       >
                         <FileCheck2 size={15} />
+                      </button>
+                      <button
+                        onClick={() => handleOpenEdit(a)}
+                        className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-800 transition-colors hover:bg-amber-100"
+                        title="Edit Data Pendaftar"
+                      >
+                        <Edit3 size={15} />
                       </button>
                       <button
                         onClick={() => handleDelete(a)}
@@ -314,13 +410,27 @@ export default function DataPendaftarPage() {
                 <p className="font-bold text-slate-700 mb-2">Dokumen Terunggah:</p>
                 <div className="space-y-1.5">
                   {requiredDocs.map((doc) => {
-                    const hasFile = modalApplicant.files && modalApplicant.files[doc.key];
+                    const rawDoc = modalApplicant.files && modalApplicant.files[doc.key];
+                    const hasFile = typeof rawDoc === 'object' ? rawDoc?.name : rawDoc;
                     return (
                       <div key={doc.key} className="flex items-center justify-between py-1 border-b border-slate-50">
                         <span className="text-slate-600">{doc.label}</span>
-                        <span className={hasFile ? 'font-bold text-emerald-700' : 'text-slate-400'}>
-                          {hasFile ? `✓ ${modalApplicant.files[doc.key]}` : '— Belum diunggah'}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className={hasFile ? 'font-bold text-emerald-700' : 'text-slate-400'}>
+                            {hasFile ? `✓ ${hasFile}` : '— Belum diunggah'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewDoc(doc.key);
+                              setPreviewApplicant(modalApplicant);
+                              setIsPreviewOpen(true);
+                            }}
+                            className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 transition-colors"
+                          >
+                            Lihat Dokumen
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -328,12 +438,20 @@ export default function DataPendaftarPage() {
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
               <button
                 onClick={() => setModalApplicant(null)}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
               >
                 Tutup
+              </button>
+              <button
+                onClick={() => {
+                  handleOpenEdit(modalApplicant);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+              >
+                <Edit3 size={14} /> Edit Data Pendaftar
               </button>
               <button
                 onClick={() => {
@@ -348,6 +466,130 @@ export default function DataPendaftarPage() {
           </div>
         </div>
       )}
+
+      {/* Modal Edit Data Pendaftar (Admin) */}
+      {editingApplicant && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm animate-fade-in">
+          <div className="w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl animate-scale-in max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Edit3 size={18} className="text-amber-700" />
+                <h3 className="text-base font-black text-slate-900">
+                  Edit Data Pendaftar — {editingApplicant.id}
+                </h3>
+              </div>
+              <button
+                onClick={() => setEditingApplicant(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="mt-5 space-y-4">
+              <div className="rounded-2xl border border-amber-100 bg-amber-50/50 p-3 text-xs text-amber-900">
+                Koreksi kesalahan penulisan nama, nomor HP, atau alamat calon murid secara langsung.
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field
+                  label="Nama Calon Murid *"
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                />
+                <Field
+                  label="Nama Panggilan"
+                  value={editForm.nickname}
+                  onChange={(e) => setEditForm({ ...editForm, nickname: e.target.value })}
+                />
+                <Field
+                  label="NIK Calon Murid (16 Digit)"
+                  value={editForm.nik}
+                  onChange={(e) => setEditForm({ ...editForm, nik: e.target.value })}
+                  placeholder="3271xxxxxxxxxxxx"
+                />
+                <Field
+                  label="Tempat, Tanggal Lahir"
+                  value={editForm.birth}
+                  onChange={(e) => setEditForm({ ...editForm, birth: e.target.value })}
+                  placeholder="Bogor, 12 Agustus 2022"
+                />
+                <div>
+                  <label className="mb-2 block text-xs font-bold text-slate-700">Jenis Kelamin</label>
+                  <select
+                    value={editForm.gender}
+                    onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500"
+                  >
+                    <option value="Perempuan">Perempuan</option>
+                    <option value="Laki-laki">Laki-laki</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100 pt-3">
+                <p className="text-xs font-bold text-slate-700 mb-2">Data Orang Tua / Kontak:</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field
+                    label="Nama Ayah"
+                    value={editForm.fatherName}
+                    onChange={(e) => setEditForm({ ...editForm, fatherName: e.target.value })}
+                  />
+                  <Field
+                    label="No. HP / WA Ayah"
+                    value={editForm.fatherPhone}
+                    onChange={(e) => setEditForm({ ...editForm, fatherPhone: e.target.value })}
+                  />
+                  <Field
+                    label="Nama Ibu"
+                    value={editForm.motherName}
+                    onChange={(e) => setEditForm({ ...editForm, motherName: e.target.value })}
+                  />
+                  <Field
+                    label="No. HP / WA Ibu"
+                    value={editForm.motherPhone}
+                    onChange={(e) => setEditForm({ ...editForm, motherPhone: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">Alamat Tempat Tinggal</label>
+                <textarea
+                  rows={2}
+                  value={editForm.address}
+                  onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 p-2.5 text-xs outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setEditingApplicant(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-emerald-900 transition-all"
+                >
+                  Simpan Perubahan Data
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Pratinjau Dokumen */}
+      <DocumentPreviewModal
+        isOpen={isPreviewOpen}
+        onClose={() => setIsPreviewOpen(false)}
+        initialDoc={previewDoc}
+        applicant={previewApplicant || modalApplicant}
+      />
     </>
   );
 }

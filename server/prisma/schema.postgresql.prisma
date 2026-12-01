@@ -1,0 +1,117 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id         String      @id @default(uuid())
+  name       String
+  email      String      @unique
+  password   String
+  role       String      @default("user") // "admin" | "user"
+  phone      String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  applicants Applicant[]
+}
+
+model Applicant {
+  id               String     @id // format QA-2027-XXX
+  userId           String?
+  user             User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name             String
+  nik              String?
+  nickname         String?
+  birthPlace       String?
+  birthDate        String?
+  birth            String?
+  gender           String
+  childOrder       String?
+  totalSiblings    String?
+  height           String?
+  weight           String?
+  hobby            String?
+  medicalHistory   String?
+  schoolYear       String     @default("2027/2028")
+
+  // Data Ayah
+  fatherName       String?
+  fatherBirthPlace String?
+  fatherBirthDate  String?
+  fatherJob        String?
+  fatherEducation  String?
+  fatherAddress    String?
+  fatherPhone      String?
+
+  // Data Ibu
+  motherName       String?
+  motherBirthPlace String?
+  motherBirthDate  String?
+  motherJob        String?
+  motherEducation  String?
+  motherAddress    String?
+  motherPhone      String?
+
+  // Ringkasan Kontak
+  parent           String?
+  phone            String?
+  email            String?
+  address          String?
+
+  // Status & Verifikasi
+  status           String     @default("Menunggu verifikasi")
+  verificationNote String?
+  verifiedAt       DateTime?
+
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  documents        Document[]
+}
+
+model Document {
+  id          String    @id @default(uuid())
+  applicantId String
+  applicant   Applicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  docType     String    // 'akta' | 'kk' | 'foto'
+  fileName    String
+  fileUrl     String
+  fileSize    Int?
+  isValid     Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+}
+
+model AnnouncementSetting {
+  id                   Int      @id @default(1)
+  isPublished          Boolean  @default(true)
+  title                String   @default("Pengumuman Hasil Seleksi Murid Baru TA 2027/2028")
+  announcementDate     String   @default("15 Januari 2027")
+  reRegistrationPeriod String   @default("1 - 10 Februari 2027")
+  reRegistrationPlace  String   @default("Sekretariat SPS Qurrota A'yun, Perum Griya Cimanggu Indah C-14, RT.004/003, Kedung Badak, Tanah Sareal, Kota Bogor (Pukul 08.00 - 12.00 WIB)")
+  contactPerson        String   @default("Ustadzah / Panitia PPDB (0812-3456-7890)")
+  quota                Int      @default(60)
+  infoTitle            String   @default("Penerimaan Murid Baru SPS Qurrota A'yun 2027/2028")
+  infoPeriod           String   @default("1 Oktober 2026 – 31 Januari 2027")
+  infoQuotaText        String   @default("60 peserta didik")
+  infoDescription      String   @default("Mari tumbuh, belajar, dan bermain bersama SPS Qurrota A'yun dalam lingkungan yang ceria, islami, aman, dan menyenangkan.")
+  updatedAt            DateTime @updatedAt
+}
+
+model SchoolInfo {
+  id                 Int      @id @default(1)
+  foundation         String   @default("YAYASAN BIRU MADANI")
+  name               String   @default("SPS QURROTA A'YUN")
+  level              String   @default("Satuan PAUD Sejenis (SPS)")
+  address            String   @default("Jl. K.H. Sholeh Iskandar, Perum Griya Cimanggu Indah C-14, RT.004/003, Kelurahan Kedung Badak, Kecamatan Tanah Sareal, Kota Bogor")
+  skYayasan          String   @default("AHU-5234.AH.01.04.Tahun 2012")
+  operationalLicense String   @default("425.74-BPPTPM-X/2012")
+  npsn               String   @default("69908898")
+  email              String   @default("spsqurrotaayun6@gmail.com")
+  phone              String   @default("0812-3456-7890")
+  city               String   @default("Kota Bogor")
+  updatedAt          DateTime @updatedAt
+}

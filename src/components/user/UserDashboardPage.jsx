@@ -18,10 +18,13 @@ import {
   Edit3,
   X,
   Save,
+  UploadCloud,
+  Eye,
 } from 'lucide-react';
 import { Badge, Card, Field } from '../ui/SharedComponents';
 import { useApp } from '../../context/AppContext';
 import { getStatusDescription } from '../../data/dummyData';
+import DocumentPreviewModal from '../ui/DocumentPreviewModal';
 
 export default function UserDashboardPage() {
   const {
@@ -34,6 +37,7 @@ export default function UserDashboardPage() {
     setCreatedApplicant,
     setNotice,
     updateProfile,
+    resubmitRevisionDocuments,
   } = useApp();
 
   // State untuk memilih anak mana yang aktif dilihat jika mendaftarkan lebih dari 1 anak (misal: anak kembar)
@@ -43,6 +47,12 @@ export default function UserDashboardPage() {
   const applicant = userApplicants[selectedChildIndex] || userApplicants[0] || userApplicant;
 
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [isRevisionModalOpen, setIsRevisionModalOpen] = useState(false);
+  const [revisionFiles, setRevisionFiles] = useState({});
+  const [revisionNote, setRevisionNote] = useState('');
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState('akta');
+
   const [profileForm, setProfileForm] = useState({
     name: currentUser?.name || '',
     phone: currentUser?.phone || '',
@@ -56,6 +66,19 @@ export default function UserDashboardPage() {
       email: currentUser?.email || '',
     });
     setIsEditProfileOpen(true);
+  }
+
+  function openRevisionModal() {
+    setRevisionFiles(applicant?.files ? { ...applicant.files } : {});
+    setRevisionNote('');
+    setIsRevisionModalOpen(true);
+  }
+
+  function handleSaveRevision(e) {
+    e.preventDefault();
+    if (!applicant) return;
+    resubmitRevisionDocuments(applicant.id, revisionFiles, revisionNote);
+    setIsRevisionModalOpen(false);
   }
 
   function handleSaveProfile(e) {
@@ -228,7 +251,7 @@ export default function UserDashboardPage() {
                 <div className="flex flex-col items-start gap-2 sm:items-end">
                   <Badge status={applicant.status} />
                   <span className="text-xs text-slate-400">
-                    Kelengkapan Berkas: <strong className="text-slate-700">{applicant.docs}</strong>
+                    Kelengkapan Berkas: <strong className="text-slate-700">{typeof applicant.docs === 'string' ? applicant.docs : (Object.keys(applicant.docs || applicant.files || {}).length >= 2 ? 'Lengkap' : 'Belum lengkap')}</strong>
                   </span>
                 </div>
               </div>
@@ -311,6 +334,12 @@ export default function UserDashboardPage() {
                         {applicant.verificationNote ||
                           'Silakan periksa kelengkapan Akta Kelahiran dan Kartu Keluarga Anda.'}
                       </p>
+                      <button
+                        onClick={openRevisionModal}
+                        className="mt-3.5 inline-flex items-center gap-2 rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-amber-800"
+                      >
+                        <UploadCloud size={15} /> Unggah Ulang Berkas Revisi
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -370,6 +399,14 @@ export default function UserDashboardPage() {
 
               {/* Action Buttons Bar */}
               <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-5">
+                {applicant.status === 'Perlu perbaikan' && (
+                  <button
+                    onClick={openRevisionModal}
+                    className="inline-flex items-center gap-2 rounded-xl bg-amber-700 px-5 py-3 text-xs font-bold text-white shadow-md hover:bg-amber-800"
+                  >
+                    <UploadCloud size={16} /> Unggah Ulang Berkas Revisi
+                  </button>
+                )}
                 <button
                   onClick={handlePrintReceipt}
                   className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-xs font-bold text-white shadow-md hover:bg-emerald-900"
@@ -452,7 +489,8 @@ export default function UserDashboardPage() {
                     { label: 'Kartu Keluarga (KK)', key: 'kk' },
                     { label: 'Pas Foto Anak (3x4)', key: 'foto' },
                   ].map((doc) => {
-                    const fileName = applicant.files && applicant.files[doc.key];
+                    const rawFile = applicant.files && applicant.files[doc.key];
+                    const fileName = typeof rawFile === 'object' ? rawFile?.name : rawFile;
                     return (
                       <div
                         key={doc.key}
@@ -470,16 +508,29 @@ export default function UserDashboardPage() {
                             </p>
                           </div>
                         </div>
-                        <span
-                          className={
-                            'rounded-md px-2 py-1 font-bold text-[10px] ' +
-                            (fileName
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-amber-100 text-amber-800')
-                          }
-                        >
-                          {fileName ? 'Tersedia' : 'Kurang'}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewDoc(doc.key);
+                              setIsPreviewOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-50 transition-colors shadow-sm"
+                            title="Pratinjau Dokumen Digital"
+                          >
+                            <Eye size={12} /> Pratinjau
+                          </button>
+                          <span
+                            className={
+                              'rounded-md px-2 py-1 font-bold text-[10px] ' +
+                              (fileName
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-800')
+                            }
+                          >
+                            {fileName ? 'Tersedia' : 'Kurang'}
+                          </span>
+                        </div>
                       </div>
                     );
                   })}
@@ -581,6 +632,139 @@ export default function UserDashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Modal Unggah Ulang Berkas Revisi */}
+      {isRevisionModalOpen && applicant && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl md:p-8">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-100 text-amber-800">
+                  <UploadCloud size={20} />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900">
+                    Unggah Ulang Berkas Revisi
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {applicant.name} ({applicant.id})
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsRevisionModalOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Catatan Verifikator */}
+            <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-900">
+              <p className="font-extrabold text-amber-800">Catatan dari Tim Verifikator:</p>
+              <p className="mt-1 leading-relaxed">
+                {applicant.verificationNote || 'Mohon perbaiki dokumen yang ditandai atau kurang jelas.'}
+              </p>
+            </div>
+
+            <form onSubmit={handleSaveRevision} className="mt-5 space-y-4">
+              <div className="space-y-3">
+                {[
+                  { key: 'akta', label: 'Akta Kelahiran', hint: 'Scan PDF/Foto jelas, nama anak sesuai' },
+                  { key: 'kk', label: 'Kartu Keluarga (KK)', hint: 'Scan PDF/Foto seluruh lembar KK' },
+                  { key: 'foto', label: 'Pas Foto Anak (3x4)', hint: 'Format JPG/PNG latar belakang polos' },
+                ].map((doc) => {
+                  const rawCurrent = revisionFiles[doc.key] || applicant.files?.[doc.key];
+                  const currentFile = typeof rawCurrent === 'object' ? rawCurrent?.name : rawCurrent;
+                  return (
+                    <div
+                      key={doc.key}
+                      className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 transition-all hover:border-emerald-300 hover:bg-emerald-50/20"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-xs font-bold text-slate-800">{doc.label}</p>
+                          <p className="text-[11px] text-slate-400">{doc.hint}</p>
+                        </div>
+                        {currentFile && (
+                          <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                            Tersedia
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-2.5 flex items-center gap-2">
+                        <label className="flex flex-1 cursor-pointer items-center justify-between rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:border-emerald-600">
+                          <span className="truncate max-w-[220px]">
+                            {(typeof revisionFiles[doc.key] === 'object'
+                              ? revisionFiles[doc.key]?.name
+                              : revisionFiles[doc.key]) ||
+                              currentFile ||
+                              'Pilih berkas baru...'}
+                          </span>
+                          <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100">
+                            Pilih File
+                          </span>
+                          <input
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                setRevisionFiles((prev) => ({
+                                  ...prev,
+                                  [doc.key]: { name: file.name, file },
+                                }));
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Catatan Tambahan untuk Panitia (Opsional)
+                </label>
+                <textarea
+                  value={revisionNote}
+                  onChange={(e) => setRevisionNote(e.target.value)}
+                  placeholder="Contoh: Sudah saya unggah ulang scan akta kelahiran dan KK yang lebih jelas..."
+                  rows={2}
+                  className="w-full rounded-xl border border-slate-200 p-3 text-xs outline-none transition-all focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                />
+              </div>
+
+              <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setIsRevisionModalOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-emerald-900"
+                >
+                  <UploadCloud size={15} /> Kirim Berkas Perbaikan
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Modal Pratinjau Dokumen */}
+      <DocumentPreviewModal
+        isOpen={isPreviewOpen}
+        onClose={() => setIsPreviewOpen(false)}
+        initialDoc={previewDoc}
+        applicant={applicant}
+      />
     </div>
   );
 }

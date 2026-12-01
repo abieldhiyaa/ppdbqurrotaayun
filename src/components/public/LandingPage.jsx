@@ -16,29 +16,44 @@ export default function LandingPage() {
   return (
     <>
       {/* ─── Hero Section ─── */}
-      <section className="grid-bg relative border-b border-emerald-100/60 bg-gradient-to-b from-white via-emerald-50/20 to-[#f7fbf7]">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-14 md:grid-cols-[1.15fr_.85fr] md:px-12 md:py-20">
-          {/* Left Column: Headline & Action */}
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-3.5 py-1.5 text-xs font-bold text-emerald-800 shadow-xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Penerimaan Murid Baru TA 2027/2028
+      <section className="relative overflow-hidden border-b border-emerald-900/20 bg-emerald-950">
+        {/* Background Foto Sekolah */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105"
+          style={{ backgroundImage: "url('/school-bg.jpg')" }}
+        />
+        {/* Overlay Gradasi Directional (Tegas di Kiri, Lebih Transparan di Kanan) */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-emerald-950/95 via-emerald-950/80 to-emerald-900/35"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-lime-300/10 blur-3xl"
+        />
+
+        <div className="relative z-10 mx-auto max-w-7xl px-5 py-16 md:px-12 md:py-24">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-lime-200 backdrop-blur-md">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-lime-300" />
+              PPDB Online • TA 2027/2028
             </div>
 
-            <h1 className="mt-4 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
-              SPS Qurrota A'yun
-              <span className="block text-emerald-800">Kota Bogor</span>
+            <h1 className="mt-5 text-3xl font-black tracking-tight text-white sm:text-4xl lg:text-5xl leading-[1.14]">
+              Langkah Awal Ceria &amp; Islami di{' '}
+              <span className="text-lime-300">SPS Qurrota A'yun</span>
             </h1>
 
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-600 md:text-base">
-              Pendidikan Anak Usia Dini yang ramah, berkarakter, dan islami. Tumbuh ceria, belajar bermakna bersama lingkungan belajar yang aman dan menyenangkan.
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-emerald-50/85 md:text-base">
+              Lingkungan belajar anak usia dini yang ramah, aman, dan penuh kasih sayang. Daftar lebih praktis dan pantau perkembangan seleksi ananda secara daring.
             </p>
 
-            {/* Primary Action Buttons */}
+            {/* Tombol CTA Utama */}
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <button
                 onClick={startRegistration}
-                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-800 px-6 py-3.5 text-xs font-black text-white shadow-lg shadow-emerald-900/15 transition-all hover:bg-emerald-900 active:scale-95"
+                className="inline-flex items-center gap-2 rounded-2xl bg-lime-300 px-6 py-3.5 text-xs font-black text-emerald-950 shadow-xl shadow-black/20 transition-all hover:bg-lime-200 active:scale-95"
               >
                 Daftar Murid Baru <ArrowRight size={16} />
               </button>
@@ -48,40 +63,22 @@ export default function LandingPage() {
                   setAuthMode('login');
                   setRole('login');
                 }}
-                className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-xs font-bold text-slate-700 transition-all hover:bg-slate-50 hover:border-slate-300"
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/30 bg-white/10 px-5 py-3.5 text-xs font-bold text-white backdrop-blur-md transition-all hover:bg-white/20"
               >
                 <LogIn size={15} /> Masuk ke Akun
               </button>
             </div>
 
-            <div className="mt-7 flex items-center gap-2 text-xs text-slate-500">
-              <ShieldCheck size={16} className="text-emerald-700 shrink-0" />
-              <span>
-                {schoolProfile.foundation} • NPSN: {schoolProfile.npsn}
+            {/* Trust Badge */}
+            <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-5 text-xs text-emerald-100/80">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck size={15} className="text-lime-300 shrink-0" />
+                {schoolProfile.foundation}
               </span>
-            </div>
-          </div>
-
-          {/* Right Column: Clean Logo Card */}
-          <div className="mx-auto w-full max-w-sm">
-            <div className="rounded-3xl border border-emerald-100 bg-white p-7 text-center shadow-lg shadow-emerald-900/5">
-              <div className="mx-auto grid h-44 w-44 place-items-center rounded-full border-4 border-emerald-50 bg-white p-3 shadow-sm">
-                <img
-                  src="/logo.png"
-                  alt="Logo SPS Qurrota A'yun"
-                  className="h-full w-full object-contain"
-                />
-              </div>
-
-              <h2 className="mt-5 text-base font-black text-slate-900">
-                SPS QURROTA A'YUN
-              </h2>
-              <p className="text-xs text-slate-500">
-                Perum Griya Cimanggu Indah C-14
-              </p>
-              <p className="mt-1 text-[11px] font-semibold text-emerald-800">
-                Kedung Badak, Tanah Sareal - Kota Bogor
-              </p>
+              <span className="text-white/30">•</span>
+              <span>NPSN: {schoolProfile.npsn}</span>
+              <span className="text-white/30">•</span>
+              <span>Kota Bogor</span>
             </div>
           </div>
         </div>

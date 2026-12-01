@@ -4,7 +4,7 @@ import { Card } from '../ui/SharedComponents';
 import { useApp } from '../../context/AppContext';
 
 export default function InformasiPPDBPage() {
-  const { announcement, setAnnouncement, setNotice } = useApp();
+  const { announcement, setAnnouncement, saveLandingInfo } = useApp();
 
   function handleChange(key, value) {
     setAnnouncement({ ...announcement, [key]: value });
@@ -83,9 +83,7 @@ export default function InformasiPPDBPage() {
           </label>
 
           <button
-            onClick={() =>
-              setNotice('Informasi PPDB demo berhasil diperbarui.')
-            }
+            onClick={() => saveLandingInfo(announcement)}
             className="rounded-xl bg-emerald-800 px-5 py-3 text-sm font-bold text-white transition-all duration-200 hover:bg-emerald-900"
           >
             Simpan perubahan

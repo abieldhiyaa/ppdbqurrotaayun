@@ -8,10 +8,17 @@ import {
   Clock,
   Save,
   User,
+  Eye,
+  MessageCircle,
+  Copy,
+  Check,
+  ExternalLink,
 } from 'lucide-react';
 import { Badge, Card, EmptyState } from '../ui/SharedComponents';
 import { statuses, requiredDocs } from '../../data/dummyData';
 import { useApp } from '../../context/AppContext';
+import DocumentPreviewModal from '../ui/DocumentPreviewModal';
+import { buildLocalWhatsAppNotification } from '../../utils/whatsapp';
 
 export default function VerifikasiPage() {
   const {
@@ -19,6 +26,8 @@ export default function VerifikasiPage() {
     selectedApplicantId,
     setSelectedApplicantId,
     updateVerification,
+    announcementSettings,
+    schoolProfile,
   } = useApp();
 
   const [filterVerif, setFilterVerif] = useState('Semua');
@@ -31,6 +40,12 @@ export default function VerifikasiPage() {
     kk: true,
     foto: true,
   });
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState('akta');
+  const [sendWaOnSave, setSendWaOnSave] = useState(true);
+  const [waFeedback, setWaFeedback] = useState(null);
+  const [copiedWa, setCopiedWa] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Sync state when selected applicant changes
   useEffect(() => {
@@ -45,11 +60,50 @@ export default function VerifikasiPage() {
     }
   }, [selectedApplicantId, selected]);
 
-  function handleSaveVerification() {
-    if (!selected) return;
-    const allDocsValid = docChecks.akta && docChecks.kk && docChecks.foto;
-    const docsStatus = allDocsValid ? 'Lengkap' : 'Belum lengkap';
-    updateVerification(selected.id, currentStatus, note, docsStatus);
+  useEffect(() => {
+    setWaFeedback(null);
+    setCopiedWa(false);
+  }, [selectedApplicantId]);
+
+  async function handleSaveVerification() {
+    if (!selected || isSaving) return;
+    setIsSaving(true);
+    try {
+      const allDocsValid = docChecks.akta && docChecks.kk && docChecks.foto;
+      const docsStatus = allDocsValid ? 'Lengkap' : 'Belum lengkap';
+      const waResult = await updateVerification(
+        selected.id,
+        currentStatus,
+        note,
+        docsStatus,
+        sendWaOnSave
+      );
+
+      if (sendWaOnSave && currentStatus !== 'Menunggu verifikasi') {
+        const localFallback = buildLocalWhatsAppNotification({
+          applicant: selected,
+          status: currentStatus,
+          note,
+          announcementSettings,
+          schoolProfile,
+        });
+        setWaFeedback(waResult || localFallback);
+      } else {
+        setWaFeedback(null);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleCopyMessage(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedWa(true);
+      setTimeout(() => setCopiedWa(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
   }
 
   const filteredList = applicants.filter((a) => {
@@ -196,7 +250,8 @@ export default function VerifikasiPage() {
                     { key: 'kk', label: 'Kartu Keluarga (KK)' },
                     { key: 'foto', label: 'Pas Foto Anak' },
                   ].map((doc) => {
-                    const hasFile = selected.files && selected.files[doc.key];
+                    const rawFile = selected.files && selected.files[doc.key];
+                    const hasFile = typeof rawFile === 'object' ? rawFile?.name : rawFile;
                     const isChecked = docChecks[doc.key];
                     return (
                       <div
@@ -222,14 +277,27 @@ export default function VerifikasiPage() {
                             </span>
                           </div>
                         </div>
-                        <span
-                          className={
-                            'font-bold text-[11px] ' +
-                            (isChecked ? 'text-emerald-700' : 'text-amber-700')
-                          }
-                        >
-                          {isChecked ? 'Terverifikasi Sesuai' : 'Perlu Diperbaiki'}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewDoc(doc.key);
+                              setIsPreviewOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-50 transition-colors shadow-sm"
+                            title="Buka pratinjau dokumen digital"
+                          >
+                            <Eye size={12} /> Pratinjau
+                          </button>
+                          <span
+                            className={
+                              'font-bold text-[11px] ' +
+                              (isChecked ? 'text-emerald-700' : 'text-amber-700')
+                            }
+                          >
+                            {isChecked ? 'Terverifikasi' : 'Perlu Diperbaiki'}
+                          </span>
+                        </div>
                       </div>
                     );
                   })}
@@ -277,14 +345,90 @@ export default function VerifikasiPage() {
                   </p>
                 </div>
 
-                <div className="mt-4 flex justify-end">
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-emerald-950">
+                    <input
+                      type="checkbox"
+                      checked={sendWaOnSave}
+                      onChange={(e) => setSendWaOnSave(e.target.checked)}
+                      className="h-4 w-4 rounded text-emerald-700 focus:ring-emerald-500"
+                    />
+                    <span>Siapkan / kirim notifikasi WhatsApp otomatis ke orang tua</span>
+                  </label>
+
                   <button
                     onClick={handleSaveVerification}
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-bold text-white shadow-md transition-all hover:bg-emerald-900"
+                    disabled={isSaving}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-bold text-white shadow-md transition-all hover:bg-emerald-900 disabled:opacity-60"
                   >
-                    <Save size={15} /> Simpan Hasil Verifikasi
+                    <Save size={15} /> {isSaving ? 'Menyimpan...' : 'Simpan Hasil Verifikasi'}
                   </button>
                 </div>
+
+                {/* Panel Notifikasi WhatsApp */}
+                {waFeedback && (
+                  <div className="mt-4 rounded-2xl border border-emerald-200 bg-white p-4 text-xs shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                      <div className="flex items-center gap-2">
+                        <div className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
+                          <MessageCircle size={16} />
+                        </div>
+                        <div>
+                          <p className="font-extrabold text-slate-900">
+                            {waFeedback.sent
+                              ? 'Notifikasi WhatsApp Terkirim Otomatis'
+                              : 'Surat Pengumuman WhatsApp Siap Dikirim'}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Tujuan: {waFeedback.targetPhone ? `+${waFeedback.targetPhone}` : 'Nomor WA belum tersedia'}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={
+                          'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ' +
+                          (waFeedback.sent
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-800')
+                        }
+                      >
+                        {waFeedback.sent ? '✓ Terkirim via Gateway' : 'Mode 1-Klik WhatsApp'}
+                      </span>
+                    </div>
+
+                    {!waFeedback.sent && waFeedback.reason && (
+                      <p className="mt-2.5 text-[11px] text-slate-500">
+                        {waFeedback.reason}
+                      </p>
+                    )}
+
+                    <pre className="mt-3 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-100 bg-slate-50 p-3 font-sans text-[11px] leading-relaxed text-slate-700">
+                      {waFeedback.message}
+                    </pre>
+
+                    <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyMessage(waFeedback.message)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+                      >
+                        {copiedWa ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+                        {copiedWa ? 'Tersalin!' : 'Salin Teks Surat'}
+                      </button>
+
+                      {waFeedback.waLink && (
+                        <a
+                          href={waFeedback.waLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-[11px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
+                        >
+                          <MessageCircle size={13} /> Kirim ke WhatsApp Orang Tua <ExternalLink size={12} />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </>
           ) : (
@@ -296,6 +440,14 @@ export default function VerifikasiPage() {
           )}
         </Card>
       </div>
+
+      {/* Modal Pratinjau Dokumen */}
+      <DocumentPreviewModal
+        isOpen={isPreviewOpen}
+        onClose={() => setIsPreviewOpen(false)}
+        initialDoc={previewDoc}
+        applicant={selected}
+      />
     </>
   );
 }

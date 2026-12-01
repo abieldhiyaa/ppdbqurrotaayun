@@ -37,7 +37,7 @@ export default function PublicHeader() {
 
       {/* Navigation & Action di Sisi Kanan */}
       <div className="flex items-center gap-6 md:gap-8">
-        <nav className="hidden items-center gap-7 text-xs font-bold text-slate-600 md:flex">
+        <nav className="hidden items-center gap-6 text-xs font-bold text-slate-600 md:flex">
           <button
             onClick={() => setRole('home')}
             className="transition-colors hover:text-emerald-800"
@@ -56,11 +56,23 @@ export default function PublicHeader() {
             className="transition-colors hover:text-emerald-800"
             onClick={() => setRole('home')}
           >
-            Alur Pendaftaran
+            Alur
           </a>
+          <button
+            onClick={() => setRole('status')}
+            className="transition-colors hover:text-emerald-800"
+          >
+            Cek Status
+          </button>
+          <button
+            onClick={() => setRole('pengumuman')}
+            className="transition-colors hover:text-emerald-800"
+          >
+            Pengumuman
+          </button>
         </nav>
 
-        {/* Action / Auth Buttons (Hanya muncul jika sudah login) */}
+        {/* Action / Auth Buttons */}
         {currentUser && (
           <div className="flex items-center gap-2 border-l border-slate-200/80 pl-4 md:pl-6">
             <button

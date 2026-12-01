@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   ArrowRight,
   Upload,
@@ -10,6 +10,7 @@ import {
   Activity,
   CheckCircle2,
   Copy,
+  AlertCircle,
 } from 'lucide-react';
 import { Field } from '../ui/SharedComponents';
 import { useApp } from '../../context/AppContext';
@@ -29,6 +30,7 @@ export default function RegistrationForm() {
   } = useApp();
 
   const [parentTab, setParentTab] = useState('ayah'); // 'ayah' | 'ibu'
+  const [stepError, setStepError] = useState('');
 
   // Auto-fill user data if available
   useEffect(() => {
@@ -47,14 +49,78 @@ export default function RegistrationForm() {
     }
   }
 
+  // Helper validasi usia anak PAUD (2 - 6 tahun)
+  const ageInfo = useMemo(() => {
+    if (!form.birthDate) return null;
+    const birth = new Date(form.birthDate);
+    if (isNaN(birth.getTime())) return null;
+    const refDate = new Date('2027-07-01'); // Acuan tahun ajaran baru
+    let years = refDate.getFullYear() - birth.getFullYear();
+    let months = refDate.getMonth() - birth.getMonth();
+    if (months < 0) {
+      years--;
+      months += 12;
+    }
+    const isValid = years >= 2 && years <= 6;
+    let message = '';
+    if (years < 2) {
+      message = `Usia ananda ${years} tahun ${months} bulan (di bawah batas minimum 2 tahun untuk jenjang SPS).`;
+    } else if (years > 6) {
+      message = `Usia ananda ${years} tahun ${months} bulan (melebihi rentang usia PAUD/TK, disarankan jenjang SD).`;
+    } else {
+      message = `Usia ananda ${years} tahun ${months} bulan per 1 Juli 2027 (Memenuhi kriteria usia SPS Qurrota A'yun: 2–6 tahun).`;
+    }
+    return { years, months, isValid, message };
+  }, [form.birthDate]);
+
+  function handleNikChange(val) {
+    const cleaned = val.replace(/\D/g, '').slice(0, 16);
+    updateFormField('nik', cleaned);
+  }
+
+  function isValidIndonesianPhone(phone) {
+    if (!phone) return false;
+    const clean = phone.replace(/[\s-]/g, '');
+    return /^(\+62|62|08)[0-9]{8,12}$/.test(clean);
+  }
+
   function handleSubmit(e) {
     e.preventDefault();
-    if (formStep < 3) {
-      setFormStep(formStep + 1);
+    setStepError('');
+
+    // Validasi Step 1
+    if (formStep === 1) {
+      if (!form.name || !form.birthDate) {
+        setStepError('Nama lengkap dan tanggal lahir wajib diisi.');
+        return;
+      }
+      if (ageInfo && !ageInfo.isValid) {
+        setStepError(ageInfo.message);
+        return;
+      }
+      if (form.nik && form.nik.length !== 16) {
+        setStepError('NIK calon murid harus tepat 16 digit angka.');
+        return;
+      }
+      setFormStep(2);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      submitRegistration();
+      return;
     }
+
+    // Validasi Step 2
+    if (formStep === 2) {
+      const activePhone = form.fatherPhone || form.motherPhone;
+      if (activePhone && !isValidIndonesianPhone(activePhone)) {
+        setStepError('Nomor WhatsApp harus valid (diawali 08/62 dan terdiri dari 10–13 digit).');
+        return;
+      }
+      setFormStep(3);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    // Step 3
+    submitRegistration();
   }
 
   const steps = [
@@ -187,6 +253,13 @@ export default function RegistrationForm() {
                 </p>
               </div>
 
+              {stepError && (
+                <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-bold text-rose-800 flex items-center gap-2.5">
+                  <AlertCircle size={18} className="shrink-0 text-rose-600" />
+                  <span>{stepError}</span>
+                </div>
+              )}
+
               <div className="grid gap-4 md:grid-cols-2">
                 <Field
                   label="Nama Lengkap *"
@@ -194,6 +267,30 @@ export default function RegistrationForm() {
                   value={form.name}
                   onChange={(e) => updateFormField('name', e.target.value)}
                 />
+
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-xs font-bold text-slate-700">
+                      NIK Calon Siswa (16 Digit)
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-400">
+                      {form.nik?.length || 0}/16 digit
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={16}
+                    placeholder="Contoh: 327104xxxxxxxxxx"
+                    value={form.nik || ''}
+                    onChange={(e) => handleNikChange(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition-all focus:border-emerald-500 focus:ring-4 focus:ring-emerald-50"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Sesuai NIK pada Kartu Keluarga / Akta Kelahiran.
+                  </p>
+                </div>
+
                 <Field
                   label="Nama Panggilan *"
                   placeholder="Nama akrab ananda"
@@ -206,12 +303,28 @@ export default function RegistrationForm() {
                   value={form.birthPlace}
                   onChange={(e) => updateFormField('birthPlace', e.target.value)}
                 />
-                <Field
-                  label="Tanggal Lahir *"
-                  type="date"
-                  value={form.birthDate}
-                  onChange={(e) => updateFormField('birthDate', e.target.value)}
-                />
+
+                <div>
+                  <Field
+                    label="Tanggal Lahir *"
+                    type="date"
+                    value={form.birthDate}
+                    onChange={(e) => updateFormField('birthDate', e.target.value)}
+                  />
+                  {ageInfo && (
+                    <div
+                      className={
+                        'mt-2 rounded-xl p-2.5 text-xs font-medium flex items-start gap-1.5 ' +
+                        (ageInfo.isValid
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                          : 'bg-amber-50 text-amber-900 border border-amber-300')
+                      }
+                    >
+                      <span className="shrink-0">{ageInfo.isValid ? '✓' : '⚠️'}</span>
+                      <span>{ageInfo.message}</span>
+                    </div>
+                  )}
+                </div>
 
                 <label htmlFor="gender" className="block">
                   <span className="mb-2 block text-xs font-bold text-slate-700">
@@ -305,6 +418,13 @@ export default function RegistrationForm() {
                 </p>
               </div>
 
+              {stepError && (
+                <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-bold text-rose-800 flex items-center gap-2.5">
+                  <AlertCircle size={18} className="shrink-0 text-rose-600" />
+                  <span>{stepError}</span>
+                </div>
+              )}
+
               {/* Sub-tabs: Ayah / Ibu */}
               <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
                 <button
@@ -395,6 +515,11 @@ export default function RegistrationForm() {
                             updateFormField('fatherPhone', e.target.value)
                           }
                         />
+                        {form.fatherPhone && !isValidIndonesianPhone(form.fatherPhone) && (
+                          <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                            Format nomor harus diawali 08 atau 62 (10–13 digit).
+                          </p>
+                        )}
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block">
@@ -492,6 +617,11 @@ export default function RegistrationForm() {
                             updateFormField('motherPhone', e.target.value)
                           }
                         />
+                        {form.motherPhone && !isValidIndonesianPhone(form.motherPhone) && (
+                          <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                            Format nomor harus diawali 08 atau 62 (10–13 digit).
+                          </p>
+                        )}
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block">
@@ -555,7 +685,7 @@ export default function RegistrationForm() {
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-bold text-slate-800">{label}</p>
                       <p className="truncate text-[11px] text-slate-400">
-                        {files[key] || 'Format: PDF, JPG, atau PNG (Maks 2 MB)'}
+                        {(typeof files[key] === 'object' ? files[key]?.name : files[key]) || 'Format: PDF, JPG, atau PNG (Maks 2 MB)'}
                       </p>
                     </div>
                     {files[key] && (
@@ -567,12 +697,13 @@ export default function RegistrationForm() {
                       type="file"
                       accept=".pdf,.jpg,.jpeg,.png"
                       className="w-28 shrink-0 text-xs"
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const sel = e.target.files?.[0];
                         setFiles({
                           ...files,
-                          [key]: e.target.files?.[0]?.name || '',
-                        })
-                      }
+                          [key]: sel ? { name: sel.name, file: sel } : null,
+                        });
+                      }}
                     />
                   </label>
                 ))}

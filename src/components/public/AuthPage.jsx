@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, ArrowRight, UserPlus, LogIn, Sparkles, KeyRound } from 'lucide-react';
+import { ShieldCheck, ArrowRight, UserPlus, LogIn, KeyRound } from 'lucide-react';
 import { Field, Card } from '../ui/SharedComponents';
 import { useApp } from '../../context/AppContext';
 
@@ -22,7 +22,6 @@ export default function AuthPage() {
     setRegisterForm,
     handleAuthSubmit,
     handleForgotPassword,
-    quickLogin,
     notice,
     setNotice,
   } = useApp();
@@ -190,40 +189,6 @@ export default function AuthPage() {
                 >
                   Masuk ke Akun <ArrowRight size={15} />
                 </button>
-
-                {/* Demo quick login shortcuts */}
-                <div className="mt-6 border-t border-slate-100 pt-5">
-                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    <Sparkles size={13} className="text-amber-500" /> Akses Cepat Akun Demo:
-                  </p>
-                  <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => quickLogin('user')}
-                      className="flex flex-col items-start rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-left transition-all hover:bg-emerald-100"
-                    >
-                      <span className="text-xs font-extrabold text-emerald-900">
-                        Wali Murid Demo
-                      </span>
-                      <span className="text-[11px] text-emerald-700/80">
-                        dewi.lestari@email.com
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => quickLogin('admin')}
-                      className="flex flex-col items-start rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition-all hover:bg-slate-100"
-                    >
-                      <span className="text-xs font-extrabold text-slate-900">
-                        Admin Sekolah Demo
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        admin@qurrotayun.sch.id
-                      </span>
-                    </button>
-                  </div>
-                </div>
               </>
             ) : (
               <>

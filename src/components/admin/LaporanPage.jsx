@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Printer,
+  Download,
   Users,
   Clock3,
   BadgeCheck,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Badge, Card } from '../ui/SharedComponents';
 import { useApp } from '../../context/AppContext';
+import { exportApplicantsToCSV } from '../../utils/exportCsv';
 
 export default function LaporanPage() {
   const { applicants, stats } = useApp();
@@ -40,12 +42,26 @@ export default function LaporanPage() {
             Laporan berkala hasil pendaftaran dan seleksi peserta didik baru PAUD Qurrota A'yun.
           </p>
         </div>
-        <button
-          onClick={() => window.print()}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-bold text-white shadow-md transition-all hover:bg-emerald-900"
-        >
-          <Printer size={16} /> Cetak / Simpan sebagai PDF
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() =>
+              exportApplicantsToCSV(
+                filteredData,
+                `Laporan_PPDB_Qurrota_Ayun_${reportFilter.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`
+              )
+            }
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-700 bg-white px-4 py-2.5 text-xs font-bold text-emerald-800 shadow-sm transition-all hover:bg-emerald-50"
+            title="Unduh data tabel dalam format spreadsheet Excel/CSV"
+          >
+            <Download size={15} /> Ekspor Excel / CSV ({filteredData.length})
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-bold text-white shadow-md transition-all hover:bg-emerald-900"
+          >
+            <Printer size={16} /> Cetak / Simpan sebagai PDF
+          </button>
+        </div>
       </div>
 
       <Card className="animate-fade-in-up p-6 md:p-8">

@@ -17,9 +17,8 @@ export default function PengumumanAdminPage() {
     applicants,
     stats,
     announcementSettings,
-    setAnnouncementSettings,
+    saveAnnouncementSettings,
     toggleAnnouncementPublish,
-    setNotice,
     setRole,
   } = useApp();
 
@@ -37,11 +36,7 @@ export default function PengumumanAdminPage() {
 
   function handleSaveSettings(e) {
     e.preventDefault();
-    setAnnouncementSettings((prev) => ({
-      ...prev,
-      ...settingsForm,
-    }));
-    setNotice('Pengaturan pengumuman dan jadwal daftar ulang berhasil disimpan.');
+    saveAnnouncementSettings(settingsForm);
   }
 
   return (

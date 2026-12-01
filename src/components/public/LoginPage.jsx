@@ -59,10 +59,6 @@ export default function LoginPage() {
             Masuk ke dashboard
           </button>
         </form>
-
-        <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900">
-          Demo: admin@qurrotayun.sch.id / demo123
-        </p>
       </Card>
     </div>
   );
