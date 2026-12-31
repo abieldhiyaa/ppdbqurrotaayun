@@ -6,12 +6,37 @@ import {
   Users,
   FileCheck2,
   LogIn,
+  MapPin,
+  Phone,
+  Mail,
+  ExternalLink,
+  MessageCircle,
 } from 'lucide-react';
 import { Card } from '../ui/SharedComponents';
 import { useApp } from '../../context/AppContext';
+import { defaultLandingContent } from '../../data/dummyData';
+import { normalizePhoneNumber } from '../../utils/whatsapp';
 
 export default function LandingPage() {
   const { setRole, setAuthMode, startRegistration, announcement, schoolProfile } = useApp();
+
+  const lc = {
+    ...defaultLandingContent,
+    ...(announcement?.landingContent || {}),
+  };
+
+  const flowSteps =
+    Array.isArray(lc.flowSteps) && lc.flowSteps.length > 0
+      ? lc.flowSteps
+      : defaultLandingContent.flowSteps;
+
+  const mapQuery = (lc.mapsQuery && lc.mapsQuery.trim()) || schoolProfile?.address || 'Kota Bogor';
+  const mapEmbedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
+  const mapOpenUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+  const adminWaDigits = normalizePhoneNumber(schoolProfile?.phone || '0895401588510');
+  const adminWaLink = adminWaDigits
+    ? `https://wa.me/${adminWaDigits}?text=${encodeURIComponent("Assalamu'alaikum, saya ingin bertanya mengenai informasi PPDB SPS Qurrota A'yun.")}`
+    : null;
 
   return (
     <>
@@ -37,16 +62,16 @@ export default function LandingPage() {
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-lime-200 backdrop-blur-md">
               <span className="h-2 w-2 animate-pulse rounded-full bg-lime-300" />
-              PPDB Online • TA 2027/2028
+              {lc.heroBadge}
             </div>
 
             <h1 className="mt-5 text-3xl font-black tracking-tight text-white sm:text-4xl lg:text-5xl leading-[1.14]">
-              Langkah Awal Ceria &amp; Islami di{' '}
-              <span className="text-lime-300">SPS Qurrota A'yun</span>
+              {lc.heroTitle}{' '}
+              <span className="text-lime-300">{lc.heroHighlight}</span>
             </h1>
 
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-emerald-50/85 md:text-base">
-              Lingkungan belajar anak usia dini yang ramah, aman, dan penuh kasih sayang. Daftar lebih praktis dan pantau perkembangan seleksi ananda secara daring.
+              {announcement.description}
             </p>
 
             {/* Tombol CTA Utama */}
@@ -55,7 +80,7 @@ export default function LandingPage() {
                 onClick={startRegistration}
                 className="inline-flex items-center gap-2 rounded-2xl bg-lime-300 px-6 py-3.5 text-xs font-black text-emerald-950 shadow-xl shadow-black/20 transition-all hover:bg-lime-200 active:scale-95"
               >
-                Daftar Murid Baru <ArrowRight size={16} />
+                {lc.ctaPrimaryLabel} <ArrowRight size={16} />
               </button>
 
               <button
@@ -65,7 +90,7 @@ export default function LandingPage() {
                 }}
                 className="inline-flex items-center gap-2 rounded-2xl border border-white/30 bg-white/10 px-5 py-3.5 text-xs font-bold text-white backdrop-blur-md transition-all hover:bg-white/20"
               >
-                <LogIn size={15} /> Masuk ke Akun
+                <LogIn size={15} /> {lc.ctaSecondaryLabel}
               </button>
             </div>
 
@@ -78,7 +103,7 @@ export default function LandingPage() {
               <span className="text-white/30">•</span>
               <span>NPSN: {schoolProfile.npsn}</span>
               <span className="text-white/30">•</span>
-              <span>Kota Bogor</span>
+              <span>{schoolProfile.city || 'Kota Bogor'}</span>
             </div>
           </div>
         </div>
@@ -88,13 +113,13 @@ export default function LandingPage() {
       <section id="informasi" className="mx-auto max-w-7xl px-5 py-14 md:px-12 md:py-16">
         <div className="text-center sm:text-left">
           <p className="text-xs font-extrabold uppercase tracking-widest text-emerald-700">
-            Informasi Pendaftaran
+            {lc.infoEyebrow}
           </p>
           <h2 className="mt-2 text-2xl font-black text-slate-900 sm:text-3xl">
-            Tahun Ajaran 2027/2028
+            {lc.infoTitle}
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Ringkasan penting pelaksanaan pendaftaran murid baru.
+            {lc.infoSubtitle}
           </p>
         </div>
 
@@ -125,7 +150,7 @@ export default function LandingPage() {
             </div>
             <p className="text-xs text-slate-400">Syarat Berkas</p>
             <h3 className="mt-1 text-sm font-extrabold text-slate-900">
-              Akta Kelahiran, KK &amp; Foto
+              {lc.docsSummary}
             </h3>
           </Card>
         </div>
@@ -136,49 +161,149 @@ export default function LandingPage() {
         <div className="mx-auto max-w-7xl px-5 md:px-12">
           <div className="text-center sm:text-left">
             <p className="text-xs font-extrabold uppercase tracking-widest text-emerald-700">
-              Alur Pendaftaran
+              {lc.flowEyebrow}
             </p>
             <h2 className="mt-2 text-2xl font-black text-slate-900 sm:text-3xl">
-              Empat Langkah Mudah
+              {lc.flowTitle}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Tahapan pendaftaran dari awal hingga selesai.
+              {lc.flowSubtitle}
             </p>
           </div>
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ['01', 'Buat Akun', 'Daftarkan akun orang tua/wali murid untuk memulai.'],
-              ['02', 'Isi Formulir', 'Lengkapi data calon murid dan orang tua sesuai berkas resmi.'],
-              ['03', 'Unggah Berkas', 'Lampirkan Akta Kelahiran, Kartu Keluarga, dan pas foto.'],
-              ['04', 'Pantau Status', 'Hasil verifikasi dan pengumuman dapat dipantau di akun Anda.'],
-            ].map(([num, title, desc]) => (
+            {flowSteps.map((step, index) => (
               <div
-                key={num}
+                key={step.num || index}
                 className="rounded-2xl border border-slate-100 bg-[#f9fbf9] p-5"
               >
-                <span className="text-2xl font-black text-emerald-300">{num}</span>
-                <h3 className="mt-2 text-sm font-extrabold text-slate-900">{title}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-500">{desc}</p>
+                <span className="text-2xl font-black text-emerald-300">
+                  {step.num || String(index + 1).padStart(2, '0')}
+                </span>
+                <h3 className="mt-2 text-sm font-extrabold text-slate-900">{step.title}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">{step.desc}</p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── Lokasi & Google Maps ─── */}
+      <section id="lokasi" className="border-t border-emerald-100 bg-[#f7fbf7] py-14 md:py-16">
+        <div className="mx-auto max-w-7xl px-5 md:px-12">
+          <div className="text-center sm:text-left">
+            <p className="text-xs font-extrabold uppercase tracking-widest text-emerald-700">
+              {lc.locationEyebrow}
+            </p>
+            <h2 className="mt-2 text-2xl font-black text-slate-900 sm:text-3xl">
+              {lc.locationTitle}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {lc.locationSubtitle}
+            </p>
+          </div>
+
+          <div className="mt-8 grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
+            <Card className="overflow-hidden p-0">
+              <iframe
+                title={`Peta Lokasi ${schoolProfile.name}`}
+                src={mapEmbedUrl}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                className="h-[320px] w-full border-0 md:h-[380px]"
+                allowFullScreen
+              />
+            </Card>
+
+            <Card className="flex flex-col justify-between p-6">
+              <div className="space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-800">
+                    <MapPin size={18} />
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Alamat Lengkap
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                      {schoolProfile.address}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lime-100 text-lime-800">
+                    <Phone size={18} />
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Telepon / WhatsApp Admin
+                    </p>
+                    <a
+                      href={`tel:${schoolProfile.phone}`}
+                      className="mt-1 block text-xs font-extrabold text-emerald-800 hover:underline"
+                    >
+                      {schoolProfile.phone}
+                    </a>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-800">
+                    <Mail size={18} />
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Email Resmi
+                    </p>
+                    <a
+                      href={`mailto:${schoolProfile.email}`}
+                      className="mt-1 block break-all text-xs font-semibold text-slate-700 hover:text-emerald-800"
+                    >
+                      {schoolProfile.email}
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 flex flex-col gap-2.5">
+                {adminWaLink && (
+                  <a
+                    href={adminWaLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-emerald-700"
+                  >
+                    <MessageCircle size={15} /> Hubungi Admin via WhatsApp
+                  </a>
+                )}
+                <a
+                  href={mapOpenUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-50"
+                >
+                  <ExternalLink size={14} /> Buka di Google Maps
+                </a>
+              </div>
+            </Card>
           </div>
 
           {/* Bottom Clean CTA */}
           <div className="mt-12 rounded-3xl bg-emerald-900 p-6 text-white md:flex md:items-center md:justify-between md:p-8">
             <div>
               <h3 className="text-lg font-extrabold md:text-xl">
-                Siap Mendaftarkan Ananda?
+                {lc.bottomCtaTitle}
               </h3>
               <p className="mt-1 text-xs text-emerald-100/80">
-                Pendaftaran wajib membuat akun orang tua terlebih dahulu.
+                {lc.bottomCtaSubtitle}
               </p>
             </div>
             <button
               onClick={startRegistration}
               className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-lime-400 px-6 py-3 text-xs font-black text-emerald-950 transition-all hover:bg-lime-300 md:mt-0"
             >
-              Mulai Pendaftaran <ArrowRight size={15} />
+              {lc.bottomCtaButton} <ArrowRight size={15} />
             </button>
           </div>
         </div>

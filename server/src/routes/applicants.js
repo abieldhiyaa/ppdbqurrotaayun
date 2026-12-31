@@ -135,11 +135,11 @@ router.get('/', authenticateToken, requireAdmin, async (req, res) => {
     if (search) {
       const q = search.trim();
       where.OR = [
-        { id: { contains: q } },
-        { name: { contains: q } },
-        { parent: { contains: q } },
-        { motherName: { contains: q } },
-        { fatherName: { contains: q } },
+        { id: { contains: q, mode: 'insensitive' } },
+        { name: { contains: q, mode: 'insensitive' } },
+        { parent: { contains: q, mode: 'insensitive' } },
+        { motherName: { contains: q, mode: 'insensitive' } },
+        { fatherName: { contains: q, mode: 'insensitive' } },
       ];
     }
 
@@ -214,7 +214,7 @@ router.get('/:id', optionalToken, async (req, res) => {
 
     if (!applicant) {
       applicant = await prisma.applicant.findFirst({
-        where: { name: { contains: query } },
+        where: { name: { contains: query, mode: 'insensitive' } },
         include: { documents: true },
       });
     }

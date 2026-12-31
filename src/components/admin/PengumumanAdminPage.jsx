@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Megaphone,
   CheckCircle2,
@@ -29,6 +29,16 @@ export default function PengumumanAdminPage() {
     reRegistrationPlace: announcementSettings.reRegistrationPlace,
     contactPerson: announcementSettings.contactPerson,
   });
+
+  useEffect(() => {
+    setSettingsForm({
+      title: announcementSettings.title || '',
+      announcementDate: announcementSettings.announcementDate || '',
+      reRegistrationPeriod: announcementSettings.reRegistrationPeriod || '',
+      reRegistrationPlace: announcementSettings.reRegistrationPlace || '',
+      contactPerson: announcementSettings.contactPerson || '',
+    });
+  }, [announcementSettings]);
 
   const acceptedList = applicants.filter((a) => a.status === 'Diterima');
   const totalQuota = 60;

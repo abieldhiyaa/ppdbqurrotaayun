@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   X,
   ExternalLink,
+  MessageCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -19,6 +20,7 @@ const navItems = [
   ['Data Pendaftar', Users],
   ['Verifikasi', FileCheck2],
   ['Pengumuman', Megaphone],
+  ['WhatsApp Gateway', MessageCircle],
   ['Laporan', FileText],
   ['Informasi PPDB', BookOpen],
 ];

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Sprout,
   LogOut,
@@ -25,6 +25,12 @@ import { Badge, Card, Field } from '../ui/SharedComponents';
 import { useApp } from '../../context/AppContext';
 import { getStatusDescription } from '../../data/dummyData';
 import DocumentPreviewModal from '../ui/DocumentPreviewModal';
+import {
+  PHOTO_ACCEPT_ATTR,
+  DOC_ACCEPT_ATTR,
+  validateDocumentFile,
+  getUploadedDocUrl,
+} from '../../utils/documents';
 
 export default function UserDashboardPage() {
   const {
@@ -38,6 +44,8 @@ export default function UserDashboardPage() {
     setNotice,
     updateProfile,
     resubmitRevisionDocuments,
+    announcementSettings,
+    schoolProfile,
   } = useApp();
 
   // State untuk memilih anak mana yang aktif dilihat jika mendaftarkan lebih dari 1 anak (misal: anak kembar)
@@ -50,8 +58,27 @@ export default function UserDashboardPage() {
   const [isRevisionModalOpen, setIsRevisionModalOpen] = useState(false);
   const [revisionFiles, setRevisionFiles] = useState({});
   const [revisionNote, setRevisionNote] = useState('');
+  const [revisionError, setRevisionError] = useState('');
+  const [revisionPhotoPreviewUrl, setRevisionPhotoPreviewUrl] = useState('');
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewDoc, setPreviewDoc] = useState('akta');
+
+  useEffect(() => {
+    const rawPhoto = revisionFiles?.foto;
+    const fileObj =
+      rawPhoto?.file instanceof File
+        ? rawPhoto.file
+        : rawPhoto instanceof File
+          ? rawPhoto
+          : null;
+    if (!fileObj) {
+      setRevisionPhotoPreviewUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(fileObj);
+    setRevisionPhotoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [revisionFiles?.foto]);
 
   const [profileForm, setProfileForm] = useState({
     name: currentUser?.name || '',
@@ -71,12 +98,14 @@ export default function UserDashboardPage() {
   function openRevisionModal() {
     setRevisionFiles(applicant?.files ? { ...applicant.files } : {});
     setRevisionNote('');
+    setRevisionError('');
     setIsRevisionModalOpen(true);
   }
 
   function handleSaveRevision(e) {
     e.preventDefault();
     if (!applicant) return;
+    if (revisionError) return;
     resubmitRevisionDocuments(applicant.id, revisionFiles, revisionNote);
     setIsRevisionModalOpen(false);
   }
@@ -272,8 +301,8 @@ export default function UserDashboardPage() {
                         applicant.status === 'Perlu perbaikan'
                           ? 'Perlu Perbaikan'
                           : applicant.status === 'Menunggu verifikasi'
-                          ? 'Sedang Ditinjau'
-                          : 'Selesai Verifikasi',
+                            ? 'Sedang Ditinjau'
+                            : 'Selesai Verifikasi',
                       done: applicant.status !== 'Menunggu verifikasi',
                       alert: applicant.status === 'Perlu perbaikan',
                     },
@@ -284,8 +313,8 @@ export default function UserDashboardPage() {
                         applicant.status === 'Diterima'
                           ? 'Diterima'
                           : applicant.status === 'Ditolak'
-                          ? 'Belum Lolos'
-                          : 'Menunggu Hasil',
+                            ? 'Belum Lolos'
+                            : 'Menunggu Hasil',
                       done: applicant.status === 'Diterima' || applicant.status === 'Ditolak',
                     },
                   ].map((s) => (
@@ -296,8 +325,8 @@ export default function UserDashboardPage() {
                         (s.alert
                           ? 'border-amber-300 bg-amber-50/70'
                           : s.done
-                          ? 'border-emerald-200 bg-emerald-50/60'
-                          : 'border-slate-200 bg-slate-50/50')
+                            ? 'border-emerald-200 bg-emerald-50/60'
+                            : 'border-slate-200 bg-slate-50/50')
                       }
                     >
                       <div className="flex items-center gap-2">
@@ -307,8 +336,8 @@ export default function UserDashboardPage() {
                             (s.alert
                               ? 'bg-amber-600 text-white'
                               : s.done
-                              ? 'bg-emerald-700 text-white'
-                              : 'bg-slate-300 text-slate-700')
+                                ? 'bg-emerald-700 text-white'
+                                : 'bg-slate-300 text-slate-700')
                           }
                         >
                           {s.done && !s.alert ? '✓' : s.step}
@@ -332,7 +361,7 @@ export default function UserDashboardPage() {
                       <p className="font-bold">Perhatian: Berkas Perlu Perbaikan</p>
                       <p className="mt-1 text-sm leading-6">
                         {applicant.verificationNote ||
-                          'Silakan periksa kelengkapan Akta Kelahiran dan Kartu Keluarga Anda.'}
+                          'Silakan periksa kelengkapan Akta Kelahiran, Kartu Keluarga (KK), dan Pas Foto Anak (3x4) Anda.'}
                       </p>
                       <button
                         onClick={openRevisionModal}
@@ -539,7 +568,7 @@ export default function UserDashboardPage() {
                 <div className="mt-6 rounded-xl bg-slate-100/70 p-3.5 text-xs text-slate-500">
                   <p className="font-bold text-slate-700">Butuh bantuan pendaftaran?</p>
                   <p className="mt-1 flex items-center gap-1.5 text-emerald-800">
-                    <Phone size={13} /> Kontak Panitia: 0812-3456-7890 (Sekretariat)
+                    <Phone size={13} /> Kontak Panitia: {announcementSettings?.contactPerson || `${schoolProfile?.phone || '0895401588510'} (Sekretariat)`}
                   </p>
                 </div>
               </Card>
@@ -668,26 +697,63 @@ export default function UserDashboardPage() {
             </div>
 
             <form onSubmit={handleSaveRevision} className="mt-5 space-y-4">
+              {revisionError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700"
+                >
+                  {revisionError}
+                </div>
+              )}
+
               <div className="space-y-3">
                 {[
-                  { key: 'akta', label: 'Akta Kelahiran', hint: 'Scan PDF/Foto jelas, nama anak sesuai' },
-                  { key: 'kk', label: 'Kartu Keluarga (KK)', hint: 'Scan PDF/Foto seluruh lembar KK' },
-                  { key: 'foto', label: 'Pas Foto Anak (3x4)', hint: 'Format JPG/PNG latar belakang polos' },
+                  {
+                    key: 'akta',
+                    label: 'Akta Kelahiran',
+                    hint: 'Scan PDF/Foto jelas (Maks 2 MB), nama anak sesuai',
+                    accept: DOC_ACCEPT_ATTR,
+                  },
+                  {
+                    key: 'kk',
+                    label: 'Kartu Keluarga (KK)',
+                    hint: 'Scan PDF/Foto seluruh lembar KK (Maks 2 MB)',
+                    accept: DOC_ACCEPT_ATTR,
+                  },
+                  {
+                    key: 'foto',
+                    label: 'Pas Foto Anak (3x4)',
+                    hint: 'Format JPG atau PNG (Maks 2 MB), latar belakang polos',
+                    accept: PHOTO_ACCEPT_ATTR,
+                  },
                 ].map((doc) => {
                   const rawCurrent = revisionFiles[doc.key] || applicant.files?.[doc.key];
                   const currentFile = typeof rawCurrent === 'object' ? rawCurrent?.name : rawCurrent;
+                  const existingPhotoUrl = doc.key === 'foto' ? getUploadedDocUrl(applicant, 'foto') : null;
+                  const previewSrc = doc.key === 'foto' ? (revisionPhotoPreviewUrl || existingPhotoUrl) : null;
                   return (
                     <div
                       key={doc.key}
                       className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 transition-all hover:border-emerald-300 hover:bg-emerald-50/20"
                     >
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs font-bold text-slate-800">{doc.label}</p>
-                          <p className="text-[11px] text-slate-400">{doc.hint}</p>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          {previewSrc && (
+                            <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg border border-emerald-200 bg-white shadow-sm">
+                              <img
+                                src={previewSrc}
+                                alt="Pratinjau pas foto anak"
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-800">{doc.label}</p>
+                            <p className="text-[11px] text-slate-400">{doc.hint}</p>
+                          </div>
                         </div>
                         {currentFile && (
-                          <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                          <span className="shrink-0 rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                             Tersedia
                           </span>
                         )}
@@ -707,16 +773,22 @@ export default function UserDashboardPage() {
                           </span>
                           <input
                             type="file"
-                            accept=".pdf,.jpg,.jpeg,.png"
+                            accept={doc.accept}
                             className="hidden"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
-                              if (file) {
-                                setRevisionFiles((prev) => ({
-                                  ...prev,
-                                  [doc.key]: { name: file.name, file },
-                                }));
+                              if (!file) return;
+                              const err = validateDocumentFile(file, doc.key);
+                              if (err) {
+                                setRevisionError(err);
+                                e.target.value = '';
+                                return;
                               }
+                              setRevisionError('');
+                              setRevisionFiles((prev) => ({
+                                ...prev,
+                                [doc.key]: { name: file.name, file },
+                              }));
                             }}
                           />
                         </label>
@@ -733,7 +805,7 @@ export default function UserDashboardPage() {
                 <textarea
                   value={revisionNote}
                   onChange={(e) => setRevisionNote(e.target.value)}
-                  placeholder="Contoh: Sudah saya unggah ulang scan akta kelahiran dan KK yang lebih jelas..."
+                  placeholder="Contoh: Sudah saya unggah ulang scan akta kelahiran, KK, dan pas foto anak 3x4 yang lebih jelas..."
                   rows={2}
                   className="w-full rounded-xl border border-slate-200 p-3 text-xs outline-none transition-all focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
                 />

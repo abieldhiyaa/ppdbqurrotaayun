@@ -11,9 +11,15 @@ import {
   CheckCircle2,
   Copy,
   AlertCircle,
+  X,
 } from 'lucide-react';
 import { Field } from '../ui/SharedComponents';
 import { useApp } from '../../context/AppContext';
+import {
+  PHOTO_ACCEPT_ATTR,
+  DOC_ACCEPT_ATTR,
+  validateDocumentFile,
+} from '../../utils/documents';
 
 export default function RegistrationForm() {
   const {
@@ -31,6 +37,20 @@ export default function RegistrationForm() {
 
   const [parentTab, setParentTab] = useState('ayah'); // 'ayah' | 'ibu'
   const [stepError, setStepError] = useState('');
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState('');
+
+  // Buat object URL thumbnail untuk pratinjau pas foto anak
+  useEffect(() => {
+    const rawPhoto = files?.foto;
+    const fileObj = rawPhoto?.file instanceof File ? rawPhoto.file : rawPhoto instanceof File ? rawPhoto : null;
+    if (!fileObj) {
+      setPhotoPreviewUrl('');
+      return;
+    }
+    const objectUrl = URL.createObjectURL(fileObj);
+    setPhotoPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [files?.foto]);
 
   // Auto-fill user data if available
   useEffect(() => {
@@ -119,8 +139,38 @@ export default function RegistrationForm() {
       return;
     }
 
-    // Step 3
+    // Validasi Step 3
+    if (!files?.foto) {
+      setStepError('Pas foto anak (3x4) wajib diunggah sebelum mengirim formulir pendaftaran.');
+      return;
+    }
+
     submitRegistration();
+  }
+
+  function handleFileSelect(key, inputEl) {
+    const sel = inputEl.files?.[0];
+    if (!sel) {
+      setFiles((prev) => ({ ...prev, [key]: null }));
+      return;
+    }
+
+    const errorMsg = validateDocumentFile(sel, key);
+    if (errorMsg) {
+      setStepError(errorMsg);
+      inputEl.value = '';
+      return;
+    }
+
+    setStepError('');
+    setFiles((prev) => ({
+      ...prev,
+      [key]: { name: sel.name, file: sel },
+    }));
+  }
+
+  function handleRemoveFile(key) {
+    setFiles((prev) => ({ ...prev, [key]: null }));
   }
 
   const steps = [
@@ -661,52 +711,121 @@ export default function RegistrationForm() {
                 </p>
               </div>
 
+              {/* Step 3 error banner */}
+              {stepError && (
+                <div
+                  role="alert"
+                  className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-bold text-rose-800 flex items-center gap-2.5"
+                >
+                  <AlertCircle size={18} className="shrink-0 text-rose-600" />
+                  <span>{stepError}</span>
+                </div>
+              )}
+
               {/* Upload checklist */}
               <div className="space-y-3">
                 {[
-                  ['Akta Kelahiran Anak', 'akta'],
-                  ['Kartu Keluarga (KK)', 'kk'],
-                  ['Pas Foto Anak Terbaru (3x4)', 'foto'],
-                ].map(([label, key]) => (
-                  <label
-                    key={key}
-                    className="flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-emerald-200 p-4 transition-all duration-200 hover:border-emerald-400 hover:bg-emerald-50/70"
-                  >
+                  {
+                    label: 'Akta Kelahiran Anak',
+                    key: 'akta',
+                    accept: DOC_ACCEPT_ATTR,
+                    hint: 'Format: PDF, JPG, atau PNG (Maks 2 MB)',
+                    required: false,
+                  },
+                  {
+                    label: 'Kartu Keluarga (KK)',
+                    key: 'kk',
+                    accept: DOC_ACCEPT_ATTR,
+                    hint: 'Format: PDF, JPG, atau PNG (Maks 2 MB)',
+                    required: false,
+                  },
+                  {
+                    label: 'Pas Foto Anak Terbaru (3x4) *',
+                    key: 'foto',
+                    accept: PHOTO_ACCEPT_ATTR,
+                    hint: 'Wajib • Format: JPG atau PNG saja (Maks 2 MB), latar belakang polos',
+                    required: true,
+                  },
+                ].map(({ label, key, accept, hint, required }) => {
+                  const selectedFile = files[key];
+                  const fileName =
+                    typeof selectedFile === 'object' ? selectedFile?.name : selectedFile;
+                  const isPhoto = key === 'foto';
+
+                  return (
                     <div
+                      key={key}
                       className={
-                        'grid h-11 w-11 place-items-center rounded-xl transition-colors ' +
-                        (files[key]
-                          ? 'bg-emerald-200 text-emerald-950'
-                          : 'bg-emerald-100 text-emerald-800')
+                        'flex flex-col gap-3 rounded-2xl border border-dashed p-4 transition-all duration-200 sm:flex-row sm:items-center sm:gap-4 ' +
+                        (isPhoto && !selectedFile
+                          ? 'border-emerald-400 bg-emerald-50/30 hover:bg-emerald-50/70'
+                          : 'border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50/70')
                       }
                     >
-                      <Upload size={18} />
+                      {isPhoto && photoPreviewUrl ? (
+                        <div className="relative h-20 w-16 shrink-0 overflow-hidden rounded-xl border-2 border-emerald-200 bg-white shadow-sm">
+                          <img
+                            src={photoPreviewUrl}
+                            alt="Pratinjau pas foto anak"
+                            className="h-full w-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFile(key)}
+                            aria-label="Hapus pas foto anak"
+                            className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-slate-900/75 text-white hover:bg-rose-600 transition-colors"
+                          >
+                            <X size={11} />
+                          </button>
+                        </div>
+                      ) : (
+                        <div
+                          className={
+                            'grid h-11 w-11 shrink-0 place-items-center rounded-xl transition-colors ' +
+                            (selectedFile
+                              ? 'bg-emerald-200 text-emerald-950'
+                              : 'bg-emerald-100 text-emerald-800')
+                          }
+                        >
+                          <Upload size={18} />
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        <label
+                          htmlFor={`upload-${key}`}
+                          className="cursor-pointer text-xs font-bold text-slate-800"
+                        >
+                          {label}
+                        </label>
+                        <p className="truncate text-[11px] text-slate-500">
+                          {fileName || hint}
+                        </p>
+                        {isPhoto && photoPreviewUrl && (
+                          <p className="mt-0.5 text-[10px] font-semibold text-emerald-700">
+                            Pratinjau foto 3x4 siap diunggah
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        {selectedFile && (
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                            ✓ Terpilih
+                          </span>
+                        )}
+                        <input
+                          id={`upload-${key}`}
+                          type="file"
+                          accept={accept}
+                          aria-required={required}
+                          className="w-44 text-xs text-slate-600 file:mr-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-emerald-100 file:px-3 file:py-1.5 file:text-[11px] file:font-bold file:text-emerald-900 hover:file:bg-emerald-200"
+                          onChange={(e) => handleFileSelect(key, e.target)}
+                        />
+                      </div>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-800">{label}</p>
-                      <p className="truncate text-[11px] text-slate-400">
-                        {(typeof files[key] === 'object' ? files[key]?.name : files[key]) || 'Format: PDF, JPG, atau PNG (Maks 2 MB)'}
-                      </p>
-                    </div>
-                    {files[key] && (
-                      <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
-                        ✓ Terpilih
-                      </span>
-                    )}
-                    <input
-                      type="file"
-                      accept=".pdf,.jpg,.jpeg,.png"
-                      className="w-28 shrink-0 text-xs"
-                      onChange={(e) => {
-                        const sel = e.target.files?.[0];
-                        setFiles({
-                          ...files,
-                          [key]: sel ? { name: sel.name, file: sel } : null,
-                        });
-                      }}
-                    />
-                  </label>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Ringkasan Konfirmasi */}
@@ -714,13 +833,24 @@ export default function RegistrationForm() {
                 <p className="font-extrabold text-emerald-950">
                   Pratinjau Data Pendaftaran:
                 </p>
-                <div className="grid gap-2 sm:grid-cols-2 text-slate-700">
-                  <p>• <strong>Nama Murid:</strong> {form.name || '—'} ({form.nickname})</p>
-                  <p>• <strong>Jenis Kelamin:</strong> {form.gender}</p>
-                  <p>• <strong>TTL Anak:</strong> {form.birthPlace}, {form.birthDate || '—'}</p>
-                  <p>• <strong>Tinggi / Berat:</strong> {form.height || '—'} cm / {form.weight || '—'} kg</p>
-                  <p>• <strong>Nama Ayah:</strong> {form.fatherName || '—'}</p>
-                  <p>• <strong>Nama Ibu:</strong> {form.motherName || '—'}</p>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                  {photoPreviewUrl && (
+                    <div className="h-24 w-20 shrink-0 overflow-hidden rounded-xl border-2 border-white bg-slate-200 shadow-sm">
+                      <img
+                        src={photoPreviewUrl}
+                        alt="Pas foto calon murid"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="grid flex-1 gap-2 sm:grid-cols-2 text-slate-700">
+                    <p>• <strong>Nama Murid:</strong> {form.name || '—'} ({form.nickname})</p>
+                    <p>• <strong>Jenis Kelamin:</strong> {form.gender}</p>
+                    <p>• <strong>TTL Anak:</strong> {form.birthPlace}, {form.birthDate || '—'}</p>
+                    <p>• <strong>Tinggi / Berat:</strong> {form.height || '—'} cm / {form.weight || '—'} kg</p>
+                    <p>• <strong>Nama Ayah:</strong> {form.fatherName || '—'}</p>
+                    <p>• <strong>Nama Ibu:</strong> {form.motherName || '—'}</p>
+                  </div>
                 </div>
               </div>
 

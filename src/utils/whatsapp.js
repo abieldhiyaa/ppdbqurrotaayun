@@ -37,7 +37,7 @@ export function buildLocalWhatsAppNotification({
     "Sekretariat SPS Qurrota A'yun, Perum Griya Cimanggu Indah C-14, RT.004/003, Kedung Badak, Tanah Sareal, Kota Bogor (Pukul 08.00 - 12.00 WIB)";
   const contactPerson =
     announcementSettings?.contactPerson ||
-    'Ustadzah / Panitia PPDB (0812-3456-7890)';
+    'Ustadzah / Panitia PPDB (0895401588510)';
   const announcementDate =
     announcementSettings?.announcementDate || '15 Januari 2027';
 

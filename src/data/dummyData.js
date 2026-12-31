@@ -9,7 +9,7 @@ export const schoolProfile = {
   operationalLicense: '425.74-BPPTPM-X/2012',
   npsn: '69908898',
   email: 'spsqurrotaayun6@gmail.com',
-  phone: '0812-3456-7890',
+  phone: '0895401588510',
   city: 'Kota Bogor',
 };
 
@@ -20,7 +20,7 @@ export const initialUsers = [
     email: 'admin@qurrotayun.sch.id',
     password: 'demo123',
     role: 'admin',
-    phone: '0812-9988-7766',
+    phone: '0895401588510',
   },
   {
     id: 'u-dewi',
@@ -43,12 +43,42 @@ export const statuses = [
   'Ditolak',
 ];
 
+export const defaultLandingContent = {
+  heroBadge: 'PPDB Online • TA 2027/2028',
+  heroTitle: 'Langkah Awal Ceria & Islami di',
+  heroHighlight: "SPS Qurrota A'yun",
+  ctaPrimaryLabel: 'Daftar Murid Baru',
+  ctaSecondaryLabel: 'Masuk ke Akun',
+  infoEyebrow: 'Informasi Pendaftaran',
+  infoTitle: 'Tahun Ajaran 2027/2028',
+  infoSubtitle: 'Ringkasan penting pelaksanaan pendaftaran murid baru.',
+  docsSummary: 'Akta Kelahiran, KK & Foto',
+  flowEyebrow: 'Alur Pendaftaran',
+  flowTitle: 'Empat Langkah Mudah',
+  flowSubtitle: 'Tahapan pendaftaran dari awal hingga selesai.',
+  flowSteps: [
+    { num: '01', title: 'Buat Akun', desc: 'Daftarkan akun orang tua/wali murid untuk memulai.' },
+    { num: '02', title: 'Isi Formulir', desc: 'Lengkapi data calon murid dan orang tua sesuai berkas resmi.' },
+    { num: '03', title: 'Unggah Berkas', desc: 'Lampirkan Akta Kelahiran, Kartu Keluarga, dan pas foto.' },
+    { num: '04', title: 'Pantau Status', desc: 'Hasil verifikasi dan pengumuman dapat dipantau di akun Anda.' },
+  ],
+  locationEyebrow: 'Lokasi Sekolah',
+  locationTitle: 'Kunjungi Sekretariat Kami',
+  locationSubtitle: 'Temukan lokasi sekolah dan hubungi panitia PPDB untuk informasi lebih lanjut.',
+  mapsQuery: '',
+  bottomCtaTitle: 'Siap Mendaftarkan Ananda?',
+  bottomCtaSubtitle: 'Pendaftaran wajib membuat akun orang tua terlebih dahulu.',
+  bottomCtaButton: 'Mulai Pendaftaran',
+};
+
 export const defaultAnnouncement = {
   title: 'Penerimaan Murid Baru SPS Qurrota A\'yun 2027/2028',
   period: '1 Oktober 2026 – 31 Januari 2027',
   quota: '60 peserta didik',
+  quotaLimit: 60,
   description:
-    'Mari tumbuh, belajar, dan bermain bersama SPS Qurrota A\'yun dalam lingkungan yang ceria, islami, aman, dan menyenangkan.',
+    'Lingkungan belajar anak usia dini yang ramah, aman, dan penuh kasih sayang. Daftar lebih praktis dan pantau perkembangan seleksi ananda secara daring.',
+  landingContent: defaultLandingContent,
 };
 
 export const defaultAnnouncementSettings = {
@@ -58,7 +88,7 @@ export const defaultAnnouncementSettings = {
   reRegistrationPeriod: '1 - 10 Februari 2027',
   reRegistrationPlace:
     'Sekretariat SPS Qurrota A\'yun, Perum Griya Cimanggu Indah C-14, RT.004/003, Kedung Badak, Tanah Sareal, Kota Bogor (Pukul 08.00 - 12.00 WIB)',
-  contactPerson: 'Ustadzah / Panitia PPDB (0812-3456-7890)',
+  contactPerson: 'Ustadzah / Panitia PPDB (0895401588510)',
 };
 
 export const requiredDocs = [

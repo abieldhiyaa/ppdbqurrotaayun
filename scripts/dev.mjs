@@ -5,25 +5,25 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
-const serverDir = path.join(rootDir, 'server');
 
 const isWindows = process.platform === 'win32';
+const backendDir = path.join(rootDir, 'sot_backend', 'backend');
 
-function runNpm(args, cwd) {
+function runCommand(command, args, cwd = rootDir) {
   if (isWindows) {
-    return spawn('cmd.exe', ['/c', 'npm', ...args], {
+    return spawn('cmd.exe', ['/c', command, ...args], {
       cwd,
       stdio: 'inherit',
     });
   }
-  return spawn('npm', args, {
+  return spawn(command, args, {
     cwd,
     stdio: 'inherit',
   });
 }
 
-const backend = runNpm(['start'], serverDir);
-const frontend = runNpm(['run', 'dev:client'], rootDir);
+const backend = runCommand('node', ['src/server.js'], backendDir);
+const frontend = runCommand('npm', ['run', 'dev:client'], rootDir);
 
 function shutdown(code = 0) {
   if (!backend.killed) backend.kill();

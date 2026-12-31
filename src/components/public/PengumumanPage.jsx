@@ -59,8 +59,8 @@ export default function PengumumanPage() {
     }
 
     try {
-      const found = await api.applicants.getById(raw);
-      setSelectedResult(found || 'NOT_FOUND');
+      const res = await api.public.getAnnouncements(raw);
+      setSelectedResult(res?.searchResult || 'NOT_FOUND');
     } catch {
       setSelectedResult('NOT_FOUND');
     }

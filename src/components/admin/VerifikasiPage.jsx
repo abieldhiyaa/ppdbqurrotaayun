@@ -76,7 +76,8 @@ export default function VerifikasiPage() {
         currentStatus,
         note,
         docsStatus,
-        sendWaOnSave
+        sendWaOnSave,
+        docChecks
       );
 
       if (sendWaOnSave && currentStatus !== 'Menunggu verifikasi') {
@@ -367,20 +368,43 @@ export default function VerifikasiPage() {
 
                 {/* Panel Notifikasi WhatsApp */}
                 {waFeedback && (
-                  <div className="mt-4 rounded-2xl border border-emerald-200 bg-white p-4 text-xs shadow-sm">
+                  <div
+                    className={
+                      'mt-4 rounded-2xl border bg-white p-4 text-xs shadow-sm ' +
+                      (waFeedback.sent
+                        ? 'border-emerald-200'
+                        : waFeedback.mode === 'gateway_error'
+                        ? 'border-rose-200'
+                        : 'border-amber-200')
+                    }
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                       <div className="flex items-center gap-2">
-                        <div className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
+                        <div
+                          className={
+                            'grid h-8 w-8 place-items-center rounded-xl ' +
+                            (waFeedback.sent
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : waFeedback.mode === 'gateway_error'
+                              ? 'bg-rose-100 text-rose-700'
+                              : 'bg-amber-100 text-amber-700')
+                          }
+                        >
                           <MessageCircle size={16} />
                         </div>
                         <div>
                           <p className="font-extrabold text-slate-900">
                             {waFeedback.sent
                               ? 'Notifikasi WhatsApp Terkirim Otomatis'
+                              : waFeedback.mode === 'gateway_error'
+                              ? 'Pengiriman Otomatis Gagal — Gunakan 1-Klik'
                               : 'Surat Pengumuman WhatsApp Siap Dikirim'}
                           </p>
                           <p className="text-[11px] text-slate-500">
                             Tujuan: {waFeedback.targetPhone ? `+${waFeedback.targetPhone}` : 'Nomor WA belum tersedia'}
+                            {waFeedback.sent && waFeedback.id
+                              ? ` · ID Gateway: ${Array.isArray(waFeedback.id) ? waFeedback.id.join(', ') : waFeedback.id}`
+                              : ''}
                           </p>
                         </div>
                       </div>
@@ -389,17 +413,36 @@ export default function VerifikasiPage() {
                           'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ' +
                           (waFeedback.sent
                             ? 'bg-emerald-100 text-emerald-800'
+                            : waFeedback.mode === 'gateway_error'
+                            ? 'bg-rose-100 text-rose-800'
                             : 'bg-amber-100 text-amber-800')
                         }
                       >
-                        {waFeedback.sent ? '✓ Terkirim via Gateway' : 'Mode 1-Klik WhatsApp'}
+                        {waFeedback.sent
+                          ? '✓ Terkirim via Gateway'
+                          : waFeedback.mode === 'gateway_error'
+                          ? 'Gagal Gateway'
+                          : 'Mode 1-Klik WhatsApp'}
                       </span>
                     </div>
 
-                    {!waFeedback.sent && waFeedback.reason && (
-                      <p className="mt-2.5 text-[11px] text-slate-500">
-                        {waFeedback.reason}
+                    {waFeedback.sent ? (
+                      <p className="mt-2.5 text-[11px] text-emerald-700">
+                        Pesan telah dikirim otomatis ke orang tua melalui Fonnte Gateway. Tombol kirim manual disembunyikan agar tidak terjadi pesan ganda.
                       </p>
+                    ) : (
+                      waFeedback.reason && (
+                        <p
+                          className={
+                            'mt-2.5 text-[11px] ' +
+                            (waFeedback.mode === 'gateway_error'
+                              ? 'text-rose-700'
+                              : 'text-slate-500')
+                          }
+                        >
+                          {waFeedback.reason}
+                        </p>
+                      )
                     )}
 
                     <pre className="mt-3 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-100 bg-slate-50 p-3 font-sans text-[11px] leading-relaxed text-slate-700">
@@ -416,7 +459,7 @@ export default function VerifikasiPage() {
                         {copiedWa ? 'Tersalin!' : 'Salin Teks Surat'}
                       </button>
 
-                      {waFeedback.waLink && (
+                      {!waFeedback.sent && waFeedback.waLink && (
                         <a
                           href={waFeedback.waLink}
                           target="_blank"

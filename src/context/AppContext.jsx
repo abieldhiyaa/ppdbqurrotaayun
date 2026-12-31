@@ -3,6 +3,7 @@ import {
   initialUsers,
   initialApplicants,
   defaultAnnouncement,
+  defaultLandingContent,
   defaultAnnouncementSettings,
   generateId,
   schoolProfile,
@@ -115,10 +116,12 @@ export function AppProvider({ children }) {
   async function refreshApplicantsForUser(user) {
     try {
       if (user?.role === 'admin') {
-        const apps = await api.applicants.getAll();
+        const apps = await api.admin.getApplicants({ limit: 100 });
         if (Array.isArray(apps)) {
           setApplicants(apps);
-          if (apps.length > 0) setSelectedApplicantId(apps[0].id);
+          setSelectedApplicantId((prev) =>
+            prev && apps.some((a) => a.id === prev) ? prev : apps[0]?.id || ''
+          );
         }
       } else if (user?.role === 'user') {
         const apps = await api.applicants.getMy();
@@ -133,9 +136,12 @@ export function AppProvider({ children }) {
     }
 
     try {
-      const pub = await api.applicants.getPublicAccepted();
-      if (pub && Array.isArray(pub.applicants)) {
-        setPublicAccepted(pub.applicants);
+      const pub = await api.public.getAnnouncements();
+      if (pub?.announcementSettings) {
+        setAnnouncementSettings((prev) => ({ ...prev, ...pub.announcementSettings }));
+      }
+      if (pub && Array.isArray(pub.acceptedApplicants)) {
+        setPublicAccepted(pub.acceptedApplicants);
       }
     } catch (err) {
       console.warn('Gagal memuat pengumuman publik:', err.message);
@@ -151,10 +157,10 @@ export function AppProvider({ children }) {
       const token = localStorage.getItem('ppdb_token');
       if (token) {
         try {
-          const res = await api.auth.getMe();
-          if (res.user) {
-            restoredUser = res.user;
-            setCurrentUser(res.user);
+          const user = await api.auth.getMe();
+          if (user?.id) {
+            restoredUser = user;
+            setCurrentUser(user);
           }
         } catch (err) {
           console.warn('Token expired or invalid, clearing local session:', err.message);
@@ -162,34 +168,32 @@ export function AppProvider({ children }) {
         }
       }
 
-      // 2. Fetch applicants scoped to role + public accepted list
+      // 2. Fetch applicants scoped to role + public accepted list & announcement settings
       await refreshApplicantsForUser(restoredUser);
 
-      // 3. Fetch announcements & landing info
+      // 3. Fetch public school profile & homepage PPDB info
       try {
-        const settings = await api.announcements.get();
-        if (settings) {
-          setAnnouncementSettings((prev) => ({ ...prev, ...settings }));
+        const portal = await api.public.getPortal();
+        if (portal?.schoolProfile) {
+          setSchoolData((prev) => ({ ...prev, ...portal.schoolProfile }));
+        }
+        if (portal?.announcement) {
           setAnnouncement((prev) => ({
             ...prev,
-            title: settings.infoTitle || prev.title,
-            period: settings.infoPeriod || prev.period,
-            quota: settings.infoQuotaText || prev.quota,
-            description: settings.infoDescription || prev.description,
+            title: portal.announcement.title || prev.title,
+            period: portal.announcement.period || prev.period,
+            quota: portal.announcement.quota || prev.quota,
+            quotaLimit: portal.announcement.quotaLimit ?? prev.quotaLimit ?? 60,
+            description: portal.announcement.description || prev.description,
+            landingContent: {
+              ...defaultLandingContent,
+              ...(prev.landingContent || {}),
+              ...(portal.announcement.landingContent || {}),
+            },
           }));
         }
       } catch (err) {
-        console.warn('Backend API tidak terjangkau untuk pengumuman:', err.message);
-      }
-
-      // 4. Fetch school info
-      try {
-        const school = await api.school.get();
-        if (school) {
-          setSchoolData((prev) => ({ ...prev, ...school }));
-        }
-      } catch (err) {
-        console.warn('Backend API tidak terjangkau untuk profil sekolah:', err.message);
+        console.warn('Backend API tidak terjangkau untuk data portal publik:', err.message);
       }
     }
 
@@ -299,33 +303,11 @@ export function AppProvider({ children }) {
   async function submitRegistration() {
     setLoading(true);
     try {
-      // 1. Process files upload if real files are selected
-      const uploadedFileMap = {};
-      for (const [key, val] of Object.entries(files)) {
-        if (val && typeof val === 'object' && val.file instanceof File) {
-          try {
-            const uploadRes = await api.upload.single(val.file);
-            uploadedFileMap[key] = {
-              name: val.file.name,
-              url: uploadRes.fileUrl,
-            };
-          } catch (e) {
-            console.warn(`Gagal upload berkas ${key}:`, e.message);
-            uploadedFileMap[key] = { name: val.file.name, url: `/uploads/${val.file.name}` };
-          }
-        } else if (val) {
-          const fileName = typeof val === 'string' ? val : val.name || `${key}-file`;
-          uploadedFileMap[key] = { name: fileName, url: `/uploads/${fileName}` };
-        }
-      }
+      // Submit form & files directly as multipart/form-data to /api/v1/applicants
+      const created = await api.applicants.create(form, files);
+      const newApplicant = await api.applicants.getById(created.id);
 
-      // 2. Submit to Backend API
-      const newApplicant = await api.applicants.create(
-        { ...form, userId: currentUser?.id || null },
-        uploadedFileMap
-      );
-
-      setApplicants((prev) => [newApplicant, ...prev]);
+      setApplicants((prev) => [newApplicant, ...prev.filter((a) => a.id !== newApplicant.id)]);
       setCreatedApplicant(newApplicant);
 
       if (currentUser && currentUser.role === 'user') {
@@ -333,7 +315,9 @@ export function AppProvider({ children }) {
         setCurrentUser((prev) => ({
           ...prev,
           applicantId: newApplicant.id,
-          applicantIds: [...currentIds, newApplicant.id],
+          applicantIds: currentIds.includes(newApplicant.id)
+            ? currentIds
+            : [...currentIds, newApplicant.id],
         }));
       }
 
@@ -341,59 +325,7 @@ export function AppProvider({ children }) {
       setNotice(`Formulir pendaftaran murid baru berhasil dikirim dengan Nomor Registrasi: ${newApplicant.id}`);
     } catch (error) {
       console.error('Error submitRegistration:', error);
-      // Fallback in-memory jika backend offline
-      const id = generateId(applicants.length);
-      const fallbackApp = {
-        id,
-        userId: currentUser?.id || null,
-        name: form.name,
-        nik: form.nik || '',
-        nickname: form.nickname || form.name.split(' ')[0],
-        birthPlace: form.birthPlace || 'Bogor',
-        birthDate: form.birthDate,
-        birth: `${form.birthPlace ? form.birthPlace + ', ' : ''}${form.birthDate}`,
-        gender: form.gender,
-        childOrder: form.childOrder || '1',
-        totalSiblings: form.totalSiblings || '1',
-        height: form.height,
-        weight: form.weight,
-        hobby: form.hobby || '—',
-        medicalHistory: form.medicalHistory || 'Tidak ada',
-        father: {
-          name: form.fatherName || '—',
-          birthPlace: form.fatherBirthPlace || '—',
-          birthDate: form.fatherBirthDate || '—',
-          job: form.fatherJob || '—',
-          education: form.fatherEducation || '—',
-          address: form.fatherAddress || form.address || '—',
-          phone: form.fatherPhone || '—',
-        },
-        mother: {
-          name: form.motherName || '—',
-          birthPlace: form.motherBirthPlace || '—',
-          birthDate: form.motherBirthDate || '—',
-          job: form.motherJob || '—',
-          education: form.motherEducation || '—',
-          address: form.motherAddress || form.address || '—',
-          phone: form.motherPhone || '—',
-        },
-        parent: form.motherName || form.fatherName || form.parent || 'Orang Tua / Wali',
-        phone: form.motherPhone || form.fatherPhone || form.phone || '—',
-        email: form.email || (currentUser ? currentUser.email : ''),
-        address: form.address || 'Kota Bogor',
-        status: 'Menunggu verifikasi',
-        schoolYear: form.schoolYear || '2027/2028',
-        verificationNote: 'Formulir pendaftaran murid baru telah diterima dan masuk ke antrean verifikasi berkas.',
-        docs: Object.keys(files).length >= 2 ? 'Lengkap' : 'Belum lengkap',
-        files: Object.entries(files).reduce((acc, [k, v]) => {
-          acc[k] = typeof v === 'object' ? v?.name || '' : (v || '');
-          return acc;
-        }, {}),
-      };
-      setApplicants((prev) => [fallbackApp, ...prev]);
-      setCreatedApplicant(fallbackApp);
-      setRole('receipt');
-      setNotice(`Pendaftaran berhasil disimpan secara lokal (${id}).`);
+      setNotice(error.message || 'Gagal mengirim formulir pendaftaran ke server.');
     } finally {
       setLoading(false);
     }
@@ -407,105 +339,90 @@ export function AppProvider({ children }) {
 
   async function updateApplicantStatus(id, newStatus) {
     try {
-      await api.applicants.updateStatus(id, newStatus);
+      const updated = await api.admin.verifyApplicant(id, { status: newStatus });
+      setApplicants((prev) =>
+        prev.map((a) =>
+          a.id === id
+            ? { ...a, status: updated?.status || newStatus, docs: updated?.docs || a.docs }
+            : a
+        )
+      );
+      await refreshApplicantsForUser(currentUser);
+      setNotice(`Status ${id} diperbarui menjadi ${newStatus}.`);
     } catch (err) {
-      console.warn('API update status gagal, memperbarui state lokal:', err.message);
+      setNotice(err.message || `Gagal memperbarui status ${id}.`);
     }
-    setApplicants((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: newStatus } : a))
-    );
-    setNotice(`Status ${id} diperbarui menjadi ${newStatus}.`);
   }
 
-  async function updateVerification(id, newStatus, verificationNote, docsStatus, sendWa = true) {
-    let waResult = null;
+  async function updateVerification(
+    id,
+    newStatus,
+    verificationNote,
+    docsStatus,
+    sendWa = true,
+    docChecks
+  ) {
     try {
-      const res = await api.applicants.updateStatus(id, newStatus, verificationNote, sendWa);
-      waResult = res?.whatsapp || null;
-    } catch (err) {
-      console.warn('API update verification gagal, memperbarui state lokal:', err.message);
-    }
-    setApplicants((prev) =>
-      prev.map((a) =>
-        a.id === id
-          ? {
+      const updated = await api.admin.verifyApplicant(id, {
+        status: newStatus,
+        verificationNote,
+        docChecks,
+        sendWa: Boolean(sendWa),
+      });
+
+      setApplicants((prev) =>
+        prev.map((a) =>
+          a.id === id
+            ? {
               ...a,
-              status: newStatus,
-              verificationNote: verificationNote || a.verificationNote,
-              docs: docsStatus || a.docs,
+              status: updated?.status || newStatus,
+              verificationNote:
+                updated?.verificationNote !== undefined
+                  ? updated.verificationNote
+                  : verificationNote || a.verificationNote,
+              docs: updated?.docs || docsStatus || a.docs,
             }
-          : a
-      )
-    );
+            : a
+        )
+      );
 
-    if (waResult?.sent) {
-      setNotice(`Verifikasi ${id} (${newStatus}) tersimpan & notifikasi WhatsApp otomatis terkirim ke ${waResult.targetPhone}.`);
-    } else {
-      setNotice(`Verifikasi ${id} berhasil disimpan (${newStatus}).`);
+      try {
+        const pub = await api.public.getAnnouncements();
+        if (pub && Array.isArray(pub.acceptedApplicants)) {
+          setPublicAccepted(pub.acceptedApplicants);
+        }
+      } catch {
+        // ignore secondary refresh error
+      }
+
+      const waResult = updated?.whatsapp || null;
+      if (waResult?.sent) {
+        setNotice(`Verifikasi ${id} (${newStatus}) tersimpan & WhatsApp terkirim otomatis via Gateway.`);
+      } else if (waResult && waResult.mode === 'gateway_error') {
+        setNotice(`Verifikasi ${id} (${newStatus}) tersimpan, namun kirim WA otomatis gagal. Gunakan tombol 1-Klik.`);
+      } else {
+        setNotice(`Verifikasi ${id} berhasil disimpan (${newStatus}).`);
+      }
+
+      return waResult;
+    } catch (err) {
+      setNotice(err.message || `Gagal menyimpan verifikasi ${id}.`);
+      throw err;
     }
-
-    return waResult;
   }
 
   async function resubmitRevisionDocuments(id, updatedFiles, revisionNote) {
     setLoading(true);
     try {
-      const uploadedFileMap = {};
-      for (const [key, val] of Object.entries(updatedFiles || {})) {
-        if (val && typeof val === 'object' && val.file instanceof File) {
-          try {
-            const uploadRes = await api.upload.single(val.file);
-            uploadedFileMap[key] = {
-              name: val.file.name,
-              url: uploadRes.fileUrl,
-            };
-          } catch (e) {
-            console.warn(`Gagal upload ulang berkas ${key}:`, e.message);
-            uploadedFileMap[key] = { name: val.file.name, url: `/uploads/${val.file.name}` };
-          }
-        } else if (val) {
-          const fileName = typeof val === 'string' ? val : val.name;
-          if (fileName) {
-            uploadedFileMap[key] = { name: fileName, url: `/uploads/${fileName}` };
-          }
-        }
-      }
-
-      const updatedApplicant = await api.applicants.resubmitDocuments(
-        id,
-        uploadedFileMap,
-        revisionNote
-      );
+      await api.applicants.resubmitDocuments(id, updatedFiles, revisionNote);
+      const updatedApplicant = await api.applicants.getById(id);
 
       setApplicants((prev) =>
         prev.map((a) => (a.id === id ? updatedApplicant : a))
       );
       setNotice(`Berkas perbaikan untuk ${id} berhasil dikirim! Status kembali Menunggu verifikasi.`);
     } catch (err) {
-      console.warn('API resubmit berkas gagal, memperbarui state lokal:', err.message);
-      setApplicants((prev) =>
-        prev.map((a) => {
-          if (a.id === id) {
-            const normalizedUpdates = Object.entries(updatedFiles || {}).reduce((acc, [k, v]) => {
-              if (v) acc[k] = typeof v === 'object' ? v.name : v;
-              return acc;
-            }, {});
-            const mergedFiles = { ...a.files, ...normalizedUpdates };
-            const uploadedCount = Object.values(mergedFiles).filter(Boolean).length;
-            return {
-              ...a,
-              files: mergedFiles,
-              docs: uploadedCount >= 2 ? 'Lengkap' : 'Belum lengkap',
-              status: 'Menunggu verifikasi',
-              verificationNote:
-                revisionNote ||
-                'Berkas perbaikan telah diunggah oleh orang tua/wali dan sedang menunggu verifikasi ulang oleh panitia.',
-            };
-          }
-          return a;
-        })
-      );
-      setNotice(`Berkas perbaikan untuk ${id} diperbarui secara lokal.`);
+      setNotice(err.message || 'Gagal mengirim ulang berkas perbaikan.');
     } finally {
       setLoading(false);
     }
@@ -513,39 +430,39 @@ export function AppProvider({ children }) {
 
   async function deleteApplicant(id) {
     try {
-      await api.applicants.delete(id);
+      await api.admin.deleteApplicant(id);
+      setApplicants((prev) => {
+        const next = prev.filter((a) => a.id !== id);
+        if (selectedApplicantId === id) {
+          setSelectedApplicantId(next[0]?.id || '');
+        }
+        return next;
+      });
+      setNotice(`Data pendaftar ${id} telah dihapus.`);
     } catch (err) {
-      console.warn('API delete applicant gagal, menghapus state lokal:', err.message);
+      setNotice(err.message || `Gagal menghapus data pendaftar ${id}.`);
     }
-    setApplicants((prev) => prev.filter((a) => a.id !== id));
-    if (selectedApplicantId === id) {
-      setSelectedApplicantId(applicants[0]?.id || '');
-    }
-    setNotice(`Data pendaftar ${id} telah dihapus.`);
   }
 
   async function updateApplicant(id, updatedData) {
     try {
-      const updated = await api.applicants.update(id, updatedData);
-      setApplicants((prev) => prev.map((a) => (a.id === id ? updated : a)));
+      const payload = { ...updatedData };
+      if (payload.birth && (!payload.birthPlace || !payload.birthDate)) {
+        const parts = String(payload.birth).split(',');
+        if (parts.length >= 2) {
+          payload.birthPlace = payload.birthPlace || parts[0].trim();
+          payload.birthDate = payload.birthDate || parts.slice(1).join(',').trim();
+        }
+        delete payload.birth;
+      }
+
+      await api.admin.updateApplicant(id, payload);
+      const refreshed = await api.admin.getApplicantDetail(id);
+      setApplicants((prev) => prev.map((a) => (a.id === id ? refreshed : a)));
       setNotice(`Data pendaftar ${id} berhasil disimpan ke database.`);
-      return updated;
+      return refreshed;
     } catch (err) {
-      console.warn('API update applicant gagal, memperbarui state lokal:', err.message);
-      setApplicants((prev) =>
-        prev.map((a) => {
-          if (a.id === id) {
-            const merged = { ...a, ...updatedData };
-            if (updatedData.father || updatedData.mother) {
-              merged.parent = updatedData.mother?.name || updatedData.father?.name || merged.parent;
-              merged.phone = updatedData.mother?.phone || updatedData.father?.phone || merged.phone;
-            }
-            return merged;
-          }
-          return a;
-        })
-      );
-      setNotice(`Data pendaftar ${id} diperbarui secara lokal.`);
+      setNotice(err.message || `Gagal menyimpan perubahan data pendaftar ${id}.`);
       return null;
     }
   }
@@ -559,10 +476,9 @@ export function AppProvider({ children }) {
   async function updateProfile(updatedData) {
     if (!currentUser) return;
     try {
-      const res = await api.auth.updateProfile(updatedData);
-      if (res.token) localStorage.setItem('ppdb_token', res.token);
-      if (res.user) {
-        setCurrentUser((prev) => ({ ...prev, ...res.user }));
+      const updatedUser = await api.auth.updateProfile(updatedData);
+      if (updatedUser) {
+        setCurrentUser((prev) => ({ ...prev, ...updatedUser }));
       }
       setApplicants((prev) =>
         prev.map((a) => {
@@ -602,18 +518,17 @@ export function AppProvider({ children }) {
     }
 
     try {
-      await api.auth.forgotPassword(forgotEmail, forgotNewPass);
+      await api.auth.forgotPassword(forgotEmail, forgotNewPass, forgotConfirmPass);
       setNotice('Kata sandi berhasil diperbarui! Silakan masuk dengan kata sandi baru.');
+      setAuthMode('login');
+      setLoginEmail(forgotEmail);
+      setLoginPass('');
+      setForgotEmail('');
+      setForgotNewPass('');
+      setForgotConfirmPass('');
     } catch (err) {
       setNotice(err.message || 'Gagal memperbarui kata sandi.');
     }
-
-    setAuthMode('login');
-    setLoginEmail(forgotEmail);
-    setLoginPass('');
-    setForgotEmail('');
-    setForgotNewPass('');
-    setForgotConfirmPass('');
   }
 
   async function handleAuthSubmit(e) {
@@ -658,11 +573,13 @@ export function AppProvider({ children }) {
           name: registerForm.name,
           email: registerForm.email,
           password: registerForm.password,
+          confirmPassword: registerForm.confirmPassword,
           phone: registerForm.phone,
         });
 
         localStorage.setItem('ppdb_token', res.token);
         setCurrentUser(res.user);
+        setApplicants([]);
 
         setForm((prev) => ({
           ...prev,
@@ -716,28 +633,8 @@ export function AppProvider({ children }) {
         setNotice(`Masuk sebagai Wali Murid (${res.user.name}).`);
       }
     } catch (err) {
-      console.warn('Quick login via API fallback:', err.message);
-      // Fallback
-      if (type === 'admin') {
-        setCurrentUser({
-          id: 'u-admin',
-          name: 'Administrator PPDB',
-          email: 'admin@qurrotayun.sch.id',
-          role: 'admin',
-        });
-        setRole('admin');
-        setAdminPage('Dashboard');
-      } else {
-        setCurrentUser({
-          id: 'u-dewi',
-          name: 'Dewi Lestari',
-          email: 'dewi.lestari@email.com',
-          role: 'user',
-          phone: '0812-3456-7890',
-          applicantId: 'QA-2026-001',
-        });
-        setRole('user-dashboard');
-      }
+      console.error('Quick login gagal:', err.message);
+      setNotice(err.message || 'Gagal masuk. Pastikan server backend dan MySQL aktif.');
     }
   }
 
@@ -753,69 +650,78 @@ export function AppProvider({ children }) {
 
   async function checkStatus(e) {
     if (e) e.preventDefault();
-    const q = statusQuery.trim().toUpperCase();
+    const q = statusQuery.trim();
     if (!q) return;
 
     try {
-      const applicant = await api.applicants.getById(q);
+      const applicant = await api.public.checkStatus(q);
       setStatusResult(applicant || null);
-    } catch (err) {
-      // Local search fallback
-      const found = applicants.find(
-        (a) => a.id.toUpperCase() === q || a.name.toLowerCase().includes(statusQuery.trim().toLowerCase())
-      );
-      setStatusResult(found || null);
+    } catch {
+      setStatusResult(null);
     }
   }
 
   async function toggleAnnouncementPublish() {
     const nextState = !announcementSettings.isPublished;
-    setAnnouncementSettings((prev) => ({
-      ...prev,
-      isPublished: nextState,
-    }));
-
     try {
-      await api.announcements.update({ isPublished: nextState });
+      const updated = await api.admin.toggleAnnouncementPublish(nextState);
+      setAnnouncementSettings((prev) => ({
+        ...prev,
+        isPublished: updated?.isPublished ?? nextState,
+      }));
       await refreshApplicantsForUser(currentUser);
+      setNotice(
+        (updated?.isPublished ?? nextState)
+          ? 'Pengumuman seleksi telah dipublikasikan ke publik.'
+          : 'Pengumuman seleksi diset menjadi Draft / Disembunyikan.'
+      );
     } catch (err) {
-      console.warn('Failed to persist announcement toggle:', err.message);
+      setNotice(err.message || 'Gagal mengubah status publikasi pengumuman.');
     }
-
-    setNotice(
-      nextState
-        ? 'Pengumuman seleksi telah dipublikasikan ke publik.'
-        : 'Pengumuman seleksi diset menjadi Draft / Disembunyikan.'
-    );
   }
 
   async function saveAnnouncementSettings(settingsForm) {
     try {
-      const updated = await api.announcements.update(settingsForm);
+      const updated = await api.admin.updateAnnouncementSettings(settingsForm);
       setAnnouncementSettings((prev) => ({ ...prev, ...updated }));
       setNotice('Pengaturan pengumuman dan jadwal daftar ulang berhasil disimpan ke database.');
     } catch (err) {
-      setAnnouncementSettings((prev) => ({ ...prev, ...settingsForm }));
-      setNotice(err.message || 'Pengaturan disimpan secara lokal.');
+      setNotice(err.message || 'Gagal menyimpan pengaturan pengumuman.');
     }
   }
 
-  async function saveLandingInfo(infoData) {
+  async function saveLandingInfo(infoData, schoolProfileUpdate) {
     try {
-      const updated = await api.announcements.update({
-        infoTitle: infoData.title,
-        infoPeriod: infoData.period,
-        infoQuotaText: infoData.quota,
-        infoDescription: infoData.description,
-      });
+      const payload = {
+        title: infoData.title,
+        period: infoData.period,
+        quota: infoData.quota,
+        quotaLimit: infoData.quotaLimit,
+        description: infoData.description,
+        landingContent: infoData.landingContent || defaultLandingContent,
+      };
+      if (schoolProfileUpdate) {
+        payload.schoolProfile = schoolProfileUpdate;
+      }
+      const updated = await api.admin.updatePpdbInfo(payload);
       setAnnouncement((prev) => ({
         ...prev,
-        title: updated.infoTitle || infoData.title,
-        period: updated.infoPeriod || infoData.period,
-        quota: updated.infoQuotaText || infoData.quota,
-        description: updated.infoDescription || infoData.description,
+        title: updated?.title || infoData.title,
+        period: updated?.period || infoData.period,
+        quota: updated?.quota || infoData.quota,
+        quotaLimit: updated?.quotaLimit ?? infoData.quotaLimit ?? prev.quotaLimit ?? 60,
+        description: updated?.description || infoData.description,
+        landingContent: {
+          ...defaultLandingContent,
+          ...(updated?.landingContent || infoData.landingContent || {}),
+        },
       }));
-      setNotice('Informasi PPDB berhasil disimpan ke database!');
+      if (updated?.schoolProfile) {
+        setSchoolData((prev) => ({ ...prev, ...updated.schoolProfile }));
+      } else if (schoolProfileUpdate) {
+        setSchoolData((prev) => ({ ...prev, ...schoolProfileUpdate }));
+      }
+      setNotice('Informasi PPDB & konten Landing Page berhasil disimpan ke database!');
     } catch (err) {
       setNotice(err.message || 'Gagal menyimpan informasi PPDB.');
     }

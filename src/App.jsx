@@ -21,6 +21,7 @@ import VerifikasiPage from './components/admin/VerifikasiPage';
 import PengumumanAdminPage from './components/admin/PengumumanAdminPage';
 import LaporanPage from './components/admin/LaporanPage';
 import InformasiPPDBPage from './components/admin/InformasiPPDBPage';
+import WhatsAppGatewayPage from './components/admin/WhatsAppGatewayPage';
 
 import { NoticeBanner } from './components/ui/SharedComponents';
 
@@ -40,6 +41,7 @@ function AppContent() {
             {adminPage === 'Data Pendaftar' && <DataPendaftarPage />}
             {adminPage === 'Verifikasi' && <VerifikasiPage />}
             {adminPage === 'Pengumuman' && <PengumumanAdminPage />}
+            {adminPage === 'WhatsApp Gateway' && <WhatsAppGatewayPage />}
             {adminPage === 'Laporan' && <LaporanPage />}
             {adminPage === 'Informasi PPDB' && <InformasiPPDBPage />}
           </div>

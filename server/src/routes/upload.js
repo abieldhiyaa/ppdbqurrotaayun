@@ -9,10 +9,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const uploadDir = path.join(__dirname, '../../uploads');
 
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
 function hasCloudinaryConfig() {
   return Boolean(
     process.env.CLOUDINARY_CLOUD_NAME?.trim() &&
@@ -23,6 +19,9 @@ function hasCloudinaryConfig() {
 
 const diskStorage = multer.diskStorage({
   destination: function (req, file, cb) {
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
     cb(null, uploadDir);
   },
   filename: function (req, file, cb) {
@@ -48,15 +47,17 @@ const fileFilter = (req, file, cb) => {
 const upload = multer({
   storage: {
     _handleFile(req, file, cb) {
-      const target = hasCloudinaryConfig() ? memoryStorage : diskStorage;
+      const useMemory = hasCloudinaryConfig() || Boolean(process.env.VERCEL);
+      const target = useMemory ? memoryStorage : diskStorage;
       target._handleFile(req, file, cb);
     },
     _removeFile(req, file, cb) {
-      const target = hasCloudinaryConfig() ? memoryStorage : diskStorage;
+      const useMemory = hasCloudinaryConfig() || Boolean(process.env.VERCEL);
+      const target = useMemory ? memoryStorage : diskStorage;
       target._removeFile(req, file, cb);
     },
   },
-  limits: { fileSize: 5 * 1024 * 1024 }, // Max 5MB
+  limits: { fileSize: 4 * 1024 * 1024 }, // Maks 4MB (aman untuk batas payload Vercel Serverless)
   fileFilter,
 });
 
@@ -102,7 +103,7 @@ router.post('/single', upload.single('file'), async (req, res) => {
     if (hasCloudinaryConfig() && req.file.buffer) {
       const cloudUrl = await uploadToCloudinary(req.file);
       return res.json({
-        message: 'Berkas berhasil diunggah ke Cloud Storage.',
+        message: 'Berkas berhasil diunggah ke Cloudinary.',
         file: {
           fileName: req.file.originalname,
           savedName: req.file.originalname,
@@ -111,6 +112,13 @@ router.post('/single', upload.single('file'), async (req, res) => {
           mimeType: req.file.mimetype,
           storage: 'cloudinary',
         },
+      });
+    }
+
+    if (process.env.VERCEL) {
+      return res.status(500).json({
+        message:
+          'Cloudinary belum dikonfigurasi di Vercel. Isi CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, dan CLOUDINARY_API_SECRET.',
       });
     }
 

@@ -29,3 +29,7 @@ server/prisma/*.db
 server/prisma/*.db-journal
 server/uploads/*
 !server/uploads/.gitkeep
+sot_backend/backend/.env
+sot_backend/backend/node_modules
+sot_backend/backend/uploads/*
+!sot_backend/backend/uploads/.gitkeep
